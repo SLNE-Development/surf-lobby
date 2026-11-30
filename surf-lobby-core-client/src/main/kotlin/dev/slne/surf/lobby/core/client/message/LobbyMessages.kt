@@ -40,6 +40,22 @@ object LobbyMessages {
         clickOpensUrl("https://server.castcrafter.de/rules")
     }
 
+    fun Audience.sendNpcSocialMedia() {
+        sendText {
+            appendInfoPrefix()
+            primary("Unsere Social Media Kanäle findest du hier:")
+        }
+        sendSocialMediaLink("YouTube", "https://www.youtube.com/@castcraftersmp")
+        sendSocialMediaLink("Instagram", "https://www.instagram.com/castcrafter.de/")
+        sendSocialMediaLink("TikTok", "https://www.tiktok.com/@castcrafter.de")
+    }
+
+    private fun Audience.sendSocialMediaLink(name: String, url: String) = sendText {
+        spacer("  » ")
+        variableValue(name)
+        clickOpensUrl(url)
+    }
+
     fun Audience.sendNavigatorRules() = sendText {
         appendInfoPrefix()
         info("Das Regelwerk findest du hier: ")

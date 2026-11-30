@@ -15,6 +15,7 @@ import dev.slne.surf.lobby.core.client.location.LobbyLocations
 import dev.slne.surf.lobby.core.client.message.LobbyMessages.sendEventServerClosed
 import dev.slne.surf.lobby.core.client.message.LobbyMessages.sendNoEventRunning
 import dev.slne.surf.lobby.core.client.message.LobbyMessages.sendNpcRules
+import dev.slne.surf.lobby.core.client.message.LobbyMessages.sendNpcSocialMedia
 import dev.slne.surf.lobby.core.client.npc.LobbyNpcContents
 import dev.slne.surf.lobby.core.client.npc.LobbyNpcSkins
 import dev.slne.surf.lobby.core.client.queue.LobbyQueue
@@ -45,6 +46,7 @@ object SurfNpcHook {
     lateinit var spawnSurvivalNpc: Npc
     lateinit var spawnEventNpc: Npc
     lateinit var shopNpc: Npc
+    lateinit var socialMediaNpc: Npc
 
     fun initialize() {
         createSurvivalNpc()
@@ -53,6 +55,7 @@ object SurfNpcHook {
         createSpawnSurvivalNpc()
         createSpawnEventNpc()
         createSpawnShopNpc()
+        createSocialMediaNpc()
 
         plugin.logger.info("Successfully loaded surf-npc integration.")
     }
@@ -213,6 +216,25 @@ object SurfNpcHook {
             withKickback()
             withEventHandler<NpcInteractEvent> {
                 it.player.sendNpcRules()
+            }
+            rotationType = NpcRotationType.FIXED
+            scale(1.5)
+        }
+    }
+
+    private fun createSocialMediaNpc() {
+        socialMediaNpc = npc {
+            displayName = {
+                append(LobbyNpcContents.socialMediaNpcName)
+            }
+            type = EntityType.MANNEQUIN
+            uniqueName = "spawn_social_media"
+            skin = LobbyNpcSkins.UNKNOWN.toNpcSkin()
+
+            location = LobbyLocations.SPAWN_SOCIAl_MEDIA.getLocation()
+            withKickback()
+            withEventHandler<NpcInteractEvent> {
+                it.player.sendNpcSocialMedia()
             }
             rotationType = NpcRotationType.FIXED
             scale(1.5)

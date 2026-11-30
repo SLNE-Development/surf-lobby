@@ -12,6 +12,7 @@ import dev.slne.surf.lobby.core.client.location.LobbyLocations
 import dev.slne.surf.lobby.core.client.message.LobbyMessages.sendEventServerClosed
 import dev.slne.surf.lobby.core.client.message.LobbyMessages.sendNoEventRunning
 import dev.slne.surf.lobby.core.client.message.LobbyMessages.sendNpcRules
+import dev.slne.surf.lobby.core.client.message.LobbyMessages.sendNpcSocialMedia
 import dev.slne.surf.lobby.core.client.npc.LobbyNpcContents
 import dev.slne.surf.lobby.core.client.npc.LobbyNpcSkins
 import dev.slne.surf.lobby.core.client.queue.LobbyQueue
@@ -39,6 +40,7 @@ object LobbyNpcs {
     lateinit var spawnSurvivalNpc: MannequinNpc
     lateinit var spawnEventNpc: MannequinNpc
     lateinit var shopNpc: MannequinNpc
+    lateinit var spawnSocialMediaNpc: MannequinNpc
 
     fun spawnAll() {
         val instance = LobbyMinestomPlugin.lobbyInstance
@@ -130,6 +132,20 @@ object LobbyNpcs {
                 }
 
                 player.teleportWithSound(LobbyLocations.EVENT_TELEPORT.toPos(), pitch = 1.5f)
+            }
+        }
+
+        spawnSocialMediaNpc = mannequinNpc(
+            "spawn_social_media",
+            instance,
+            LobbyLocations.SPAWN_SOCIAl_MEDIA.toPos()
+        ) {
+            displayName = LobbyNpcContents.socialMediaNpcName
+            profile = LobbyNpcSkins.UNKNOWN.toResolvableProfile()
+            scale = NPC_SCALE
+
+            onInteract {
+                it.player.sendNpcSocialMedia()
             }
         }
 

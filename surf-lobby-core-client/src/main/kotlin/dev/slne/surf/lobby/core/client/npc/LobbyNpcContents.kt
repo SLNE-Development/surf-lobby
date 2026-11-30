@@ -36,4 +36,8 @@ object LobbyNpcContents {
     val rulesNpcName = buildText {
         note("Regelwerk".toSmallCaps(), TextDecoration.BOLD)
     }
+
+    val socialMediaNpcName = buildText {
+        note("Social Media".toSmallCaps(), TextDecoration.BOLD)
+    }
 }
