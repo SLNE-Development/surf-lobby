@@ -47,13 +47,6 @@ enum class LobbyLocations(
         yaw = -143.0f,
         pitch = 0.0f
     ),
-    SPAWN_SHOP(
-        x = 97.5,
-        y = 149.0,
-        z = 307.5,
-        yaw = -37.0f,
-        pitch = 0.0f
-    ),
 
     SURVIVAL_TELEPORT(
         x = 122.5,
@@ -71,11 +64,11 @@ enum class LobbyLocations(
         pitch = 0.0f
     ),
 
-    SPAWN_SOCIAl_MEDIA(
-        x = 94.5,
+    SPAWN_SOCIAL_MEDIA(
+        x = 97.5,
         y = 149.0,
-        z = 315.5,
-        yaw = -90.0f,
+        z = 307.5,
+        yaw = -37.0f,
         pitch = 0.0f
     )
 }

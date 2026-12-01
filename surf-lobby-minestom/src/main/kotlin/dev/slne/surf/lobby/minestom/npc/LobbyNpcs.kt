@@ -39,7 +39,6 @@ object LobbyNpcs {
     lateinit var spawnRulesNpc: MannequinNpc
     lateinit var spawnSurvivalNpc: MannequinNpc
     lateinit var spawnEventNpc: MannequinNpc
-    lateinit var shopNpc: MannequinNpc
     lateinit var spawnSocialMediaNpc: MannequinNpc
 
     fun spawnAll() {
@@ -138,7 +137,7 @@ object LobbyNpcs {
         spawnSocialMediaNpc = mannequinNpc(
             "spawn_social_media",
             instance,
-            LobbyLocations.SPAWN_SOCIAl_MEDIA.toPos()
+            LobbyLocations.SPAWN_SOCIAL_MEDIA.toPos()
         ) {
             displayName = LobbyNpcContents.socialMediaNpcName
             profile = LobbyNpcSkins.UNKNOWN.toResolvableProfile()
@@ -147,12 +146,6 @@ object LobbyNpcs {
             onInteract {
                 it.player.sendNpcSocialMedia()
             }
-        }
-
-        shopNpc = mannequinNpc("shop", instance, LobbyLocations.SPAWN_SHOP.toPos()) {
-            displayName = LobbyNpcContents.shopNpcName
-            profile = LobbyNpcSkins.UNKNOWN.toResolvableProfile()
-            scale = NPC_SCALE
         }
     }
 

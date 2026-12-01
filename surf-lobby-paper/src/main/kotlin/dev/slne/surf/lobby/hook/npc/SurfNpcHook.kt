@@ -45,7 +45,6 @@ object SurfNpcHook {
     lateinit var spawnRulesNpc: Npc
     lateinit var spawnSurvivalNpc: Npc
     lateinit var spawnEventNpc: Npc
-    lateinit var shopNpc: Npc
     lateinit var socialMediaNpc: Npc
 
     fun initialize() {
@@ -54,7 +53,6 @@ object SurfNpcHook {
         createSpawnRulesNpc()
         createSpawnSurvivalNpc()
         createSpawnEventNpc()
-        createSpawnShopNpc()
         createSocialMediaNpc()
 
         plugin.logger.info("Successfully loaded surf-npc integration.")
@@ -187,22 +185,6 @@ object SurfNpcHook {
         }
     }
 
-    private fun createSpawnShopNpc() {
-        shopNpc = npc {
-            displayName = {
-                append(LobbyNpcContents.shopNpcName)
-            }
-            type = EntityType.MANNEQUIN
-            uniqueName = "shop"
-            skin = LobbyNpcSkins.UNKNOWN.toNpcSkin()
-
-            location = LobbyLocations.SPAWN_SHOP.getLocation()
-            withKickback()
-            rotationType = NpcRotationType.FIXED
-            scale(1.5)
-        }
-    }
-
     private fun createSpawnRulesNpc() {
         spawnRulesNpc = npc {
             displayName = {
@@ -231,7 +213,7 @@ object SurfNpcHook {
             uniqueName = "spawn_social_media"
             skin = LobbyNpcSkins.UNKNOWN.toNpcSkin()
 
-            location = LobbyLocations.SPAWN_SOCIAl_MEDIA.getLocation()
+            location = LobbyLocations.SPAWN_SOCIAL_MEDIA.getLocation()
             withKickback()
             withEventHandler<NpcInteractEvent> {
                 it.player.sendNpcSocialMedia()
