@@ -1,8 +1,8 @@
 package dev.slne.surf.lobby.core.client.hook
 
+import dev.slne.surf.core.api.settings.SurfSettingsApi
+import dev.slne.surf.core.api.settings.setting.SettingKeys
 import dev.slne.surf.lobby.core.client.platform.LobbyPlatform
-import dev.slne.surf.player.api.settings.SurfSettingsApi
-import dev.slne.surf.player.api.settings.setting.SettingKeys
 import java.util.*
 
 object SettingsHook {

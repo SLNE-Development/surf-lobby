@@ -1,6 +1,6 @@
 package dev.slne.surf.lobby.core.client.event
 
-import dev.slne.surf.core.api.common.SurfCoreApi
+import dev.slne.surf.core.api.SurfCoreApi
 import dev.slne.surf.lobby.core.client.config.lobbyConfig
 import java.util.concurrent.atomic.AtomicReference
 

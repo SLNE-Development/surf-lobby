@@ -1,11 +1,11 @@
 package dev.slne.surf.lobby.core.client.queue
 
 import dev.slne.surf.api.core.messages.adventure.sendText
-import dev.slne.surf.core.api.common.SurfCoreApi
+import dev.slne.surf.core.api.SurfCoreApi
+import dev.slne.surf.core.api.queue.SurfQueueApi
 import dev.slne.surf.lobby.core.client.config.lobbyConfig
 import dev.slne.surf.lobby.core.client.permission.LobbyPermissions
 import dev.slne.surf.lobby.core.client.platform.LobbyPlatform
-import dev.slne.surf.player.api.queue.SurfQueueApi
 import java.util.*
 
 object LobbyQueue {
@@ -54,9 +54,9 @@ object LobbyQueue {
                             appendInfoPrefix()
                             info("Du hast die Warteschlange umgangen und wirst nun mit dem $serverLabel verbunden...")
                         }
-                        val surfPlayer = SurfCoreApi.getPlayer(playerUuid)
+                        val surfPlayer = SurfCoreApi.player(playerUuid).takeIf { it.isOnline }
                             ?: error("SurfPlayer for player $playerUuid not found!")
-                        val status = SurfCoreApi.sendPlayerAwaiting(surfPlayer, server)
+                        val status = surfPlayer.send(server)
 
                         if (status.isSuccessful()) {
                             LobbyPlatform.audience(playerUuid)?.sendText {

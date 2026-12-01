@@ -2,10 +2,10 @@ package dev.slne.surf.lobby.minestom.visibility
 
 import dev.slne.surf.api.minestom.permission.hasPermission
 import dev.slne.surf.api.minestom.visibility.PlayerVisibility
+import dev.slne.surf.core.api.friends.SurfFriendsApi
 import dev.slne.surf.lobby.core.client.permission.LobbyPermissions
 import dev.slne.surf.lobby.core.client.visibility.PlayerVisibilityStates
 import dev.slne.surf.lobby.core.client.visibility.PlayerVisibilityStates.VisibilityState
-import dev.slne.surf.player.api.friends.SurfFriendsApi
 import net.minestom.server.entity.Entity
 import net.minestom.server.entity.Player
 import java.util.*

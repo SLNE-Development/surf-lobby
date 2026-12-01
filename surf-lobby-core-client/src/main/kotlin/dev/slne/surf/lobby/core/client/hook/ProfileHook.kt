@@ -1,7 +1,7 @@
 package dev.slne.surf.lobby.core.client.hook
 
+import dev.slne.surf.core.api.profile.SurfProfileApi
 import dev.slne.surf.lobby.core.client.platform.LobbyPlatform
-import dev.slne.surf.player.api.profile.SurfProfileApi
 import java.util.*
 
 object ProfileHook {
