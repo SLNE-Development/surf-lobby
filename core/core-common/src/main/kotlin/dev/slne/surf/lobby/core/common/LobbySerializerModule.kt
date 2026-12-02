@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.core.common
 
+import dev.slne.surf.lobby.core.common.parkour.ParkourSerializerModule
 import kotlinx.serialization.modules.SerializersModule
 
 /**
@@ -17,5 +18,6 @@ const val LOBBY_CONNECTION_NAME = "surf-lobby"
  */
 object LobbySerializerModule {
     val module = SerializersModule {
+        include(ParkourSerializerModule.module)
     }
 }
