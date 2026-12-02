@@ -39,7 +39,7 @@ object CosmeticMinestomFeature : MinestomLobbyFeature {
     override suspend fun onLoad() {
         // ---------------------------------------------------------------------------------
         // EXTENSION POINTS: each implementation replaces exactly one of these two lines.
-        CosmeticRendering.renderer = CosmeticRenderer.NONE // rendering: set the CosmeticRenderer here
+        CosmeticRendering.renderer = dev.slne.surf.lobby.minestom.cosmetic.render.MinestomCosmeticRenderer // rendering: set the CosmeticRenderer here
         CosmeticMenus.provider = CosmeticMenuProvider.UNAVAILABLE // menus: set the CosmeticMenuProvider here
         // ---------------------------------------------------------------------------------
 

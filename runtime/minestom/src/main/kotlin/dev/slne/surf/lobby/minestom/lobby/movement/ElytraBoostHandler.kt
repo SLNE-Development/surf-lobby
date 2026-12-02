@@ -7,6 +7,7 @@ import dev.slne.surf.lobby.core.client.lobby.hook.LobbyHooks
 import dev.slne.surf.lobby.core.client.lobby.hotbar.LobbyItemContents
 import dev.slne.surf.lobby.core.client.lobby.movement.ElytraBoostTracker
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
+import dev.slne.surf.lobby.minestom.cosmetic.render.wearable.WearableService
 import dev.slne.surf.lobby.minestom.lobby.util.blocksPerTick
 import dev.slne.surf.lobby.minestom.lobby.util.playSpinAttackAnimation
 import net.minestom.server.component.DataComponents
@@ -14,7 +15,6 @@ import net.minestom.server.coordinate.Point
 import net.minestom.server.coordinate.Vec
 import net.minestom.server.entity.EquipmentSlot
 import net.minestom.server.entity.Player
-import net.minestom.server.item.ItemStack
 import net.minestom.server.item.Material
 import net.minestom.server.network.packet.server.play.ParticlePacket
 import net.minestom.server.particle.Particle
@@ -54,7 +54,7 @@ object ElytraBoostHandler {
 
         ElytraBoostTracker.markBoosted(player.uuid)
 
-        player.setEquipment(EquipmentSlot.CHESTPLATE, elytraItem)
+        WearableService.withOverlay(player, EquipmentSlot.CHESTPLATE, elytraItem, WearableService.ELYTRA_BOOST)
         player.isFlyingWithElytra = true
 
         val direction = player.position.direction().normalize()
@@ -76,10 +76,10 @@ object ElytraBoostHandler {
         ElytraBoostTracker.markBoosted(player.uuid)
     }
 
-    /** Ends the flight of [player], if they are boosting, and takes the elytra away. */
+    /** Ends the flight of [player], if they are boosting, and takes the elytra away (the chest cosmetic shows again). */
     fun clearBoost(player: Player) {
         if (ElytraBoostTracker.clear(player.uuid)) {
-            player.setEquipment(EquipmentSlot.CHESTPLATE, ItemStack.AIR)
+            WearableService.clearOverlay(player, EquipmentSlot.CHESTPLATE, WearableService.ELYTRA_BOOST)
         }
     }
 
