@@ -1,6 +1,6 @@
 # Port to surf-core 3.0 (done)
 
-surf-lobby runs on surf-core 3.0.0 (surf-player, surf-core 2.x, surf-transaction and several
+surf-lobby runs on surf-core 3.0.2 (surf-player, surf-core 2.x, surf-transaction and several
 plugins merged into one; API `dev.slne.surf.core.api.*`). It replaces the old-layout migration
 SLNE-Development/surf-lobby#53. The cutover is hard: Redis/RabbitMQ messages are class-name based,
 so the lobby and surf-core 3.0 go live together.
@@ -8,7 +8,7 @@ so the lobby and surf-core 3.0 go live together.
 ## What changed
 
 - **Dependencies**: no `withCoreCommon()` / `withCoreMinestom()` any more (they leave surf-api).
-  `gradle/libs.versions.toml` pins `surf-core = "3.0.0"`; `core-client` has
+  `gradle/libs.versions.toml` pins `surf-core = "3.0.2"`; `core-client` has
   `compileOnly(libs.surf.core.api.common)`, the Minestom plugin `compileOnly(libs.surf.core.api.minestom)`.
   `api`, `core-common` and the microservice use no surf-core API. surf-player-api and
   surf-transaction-api are gone.
@@ -35,6 +35,11 @@ so the lobby and surf-core 3.0 go live together.
   | `friends` | nobody counts as friend for the visibility states |
   | `settings` | the scroll sound uses the setting's default (off) |
   | `profile` | the profile item answers "Das Profil ist auf diesem Server gerade nicht verfügbar." |
+
+- **i18n** (3.0.2): all player texts are translation keys, see [i18n.md](i18n.md).
+- **Transactions** (3.0.2): `TransactionUser.byUuid(uuid)` → `SurfCoreApi.player(uuid)` (its
+  `TransactionCapability`), `Currency.byName` → `SurfTransactionApi.findCurrency`,
+  `Transaction.byIdentifier` → `SurfTransactionApi.findTransaction`.
 
 ## Checked and not taken over
 
