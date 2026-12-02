@@ -8,18 +8,18 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CosmeticCatalogAssemblerTest {
-    private val hat = Cosmetic(id = "hat", slot = CosmeticSlot.HEAD, name = "Hut", unlockType = UnlockType.FREE, sortOrder = 2)
-    private val cap = Cosmetic(id = "cap", slot = CosmeticSlot.HEAD, name = "Kappe", unlockType = UnlockType.FREE, sortOrder = 2)
-    private val first = Cosmetic(id = "z", slot = CosmeticSlot.HEAD, name = "Z", unlockType = UnlockType.FREE, sortOrder = 1)
-    private val cat = Cosmetic(id = "cat", slot = CosmeticSlot.PET, name = "Katze", unlockType = UnlockType.FREE)
-    private val ring = Cosmetic(id = "ring", slot = CosmeticSlot.PARTICLE, name = "Ring", unlockType = UnlockType.FREE)
+    private val hat = Cosmetic(id = "hat", slot = CosmeticSlot.HEAD, nameKey = "cosmetic.catalog.hut.name", unlockType = UnlockType.FREE, sortOrder = 2)
+    private val cap = Cosmetic(id = "cap", slot = CosmeticSlot.HEAD, nameKey = "cosmetic.catalog.kappe.name", unlockType = UnlockType.FREE, sortOrder = 2)
+    private val first = Cosmetic(id = "z", slot = CosmeticSlot.HEAD, nameKey = "cosmetic.catalog.z.name", unlockType = UnlockType.FREE, sortOrder = 1)
+    private val cat = Cosmetic(id = "cat", slot = CosmeticSlot.PET, nameKey = "cosmetic.catalog.katze.name", unlockType = UnlockType.FREE)
+    private val ring = Cosmetic(id = "ring", slot = CosmeticSlot.PARTICLE, nameKey = "cosmetic.catalog.ring.name", unlockType = UnlockType.FREE)
 
     @Test
     fun `entries are ordered by slot sort order and id with sorted variants`() {
         val variants = listOf(
-            CosmeticVariant("hat", "b", "B", unlockType = UnlockType.FREE, sortOrder = 1),
-            CosmeticVariant("hat", "a", "A", unlockType = UnlockType.FREE, sortOrder = 1),
-            CosmeticVariant("hat", "c", "C", unlockType = UnlockType.FREE, sortOrder = 0),
+            CosmeticVariant("hat", "b", "cosmetic.catalog.hat.b.name", unlockType = UnlockType.FREE, sortOrder = 1),
+            CosmeticVariant("hat", "a", "cosmetic.catalog.hat.a.name", unlockType = UnlockType.FREE, sortOrder = 1),
+            CosmeticVariant("hat", "c", "cosmetic.catalog.hat.c.name", unlockType = UnlockType.FREE, sortOrder = 0),
         )
         val catalog = CosmeticCatalogAssembler.assemble(
             CatalogParts(cosmetics = listOf(cat.copy(pet = null), hat, cap, first), variants = variants,

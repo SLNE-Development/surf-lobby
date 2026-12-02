@@ -1,5 +1,8 @@
 package dev.slne.surf.lobby.minestom.cosmetic.menu
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.unlockHint
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.description
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.api.minestom.coroutine.minestomScope
 import dev.slne.surf.core.api.playtime.SurfPlaytimeApi
@@ -108,19 +111,19 @@ internal object CosmeticPresenter {
             language,
             CosmeticMenuTexts.EntryLore(
                 rarity = cosmetic.rarity,
-                description = cosmetic.description,
+                description = cosmetic.description(language),
                 unlockType = cosmetic.unlockType,
                 state = state,
                 price = cosmetic.price,
                 balance = balance(player),
                 requiredHours = cosmetic.playtimeHours,
                 currentHours = PlaytimeHours.cached(uuid),
-                unlockHint = cosmetic.unlockHint,
+                unlockHint = cosmetic.unlockHint(language),
                 color = resolved?.color,
                 variantCount = variants.total,
                 unlockedVariants = variants.collected,
                 wornVariantName = if (hasVariants && state == EntryState.WORN) {
-                    resolved?.variant?.name ?: CosmeticMenuTexts.plain(language, CosmeticMenuTexts.BASE)
+                    resolved?.variant?.displayName(language) ?: CosmeticMenuTexts.plain(language, CosmeticMenuTexts.BASE)
                 } else {
                     null
                 },
@@ -132,7 +135,7 @@ internal object CosmeticPresenter {
                 trophy = cosmetic.slot == CosmeticSlot.TROPHY,
             )
         )
-        return icon(uuid, cosmetic, state).named(CosmeticMenuTexts.entryName(cosmetic.name, cosmetic.rarity), lore)
+        return icon(uuid, cosmetic, state).named(CosmeticMenuTexts.entryName(cosmetic.displayName(language), cosmetic.rarity), lore)
     }
 
     /** The state of [variant] (`null`: the base) of [cosmetic] in the variants view. */
@@ -156,14 +159,15 @@ internal object CosmeticPresenter {
         val selected = state == VariantState.SELECTED
         val shownColor = if (tintable) (if (selected) style?.color else null) ?: variant?.defaultColor ?: cosmetic.defaultColor else null
         if (state == VariantState.PLAYTIME) PlaytimeHours.request(player)
+        val language = languageOf(uuid)
 
         val lore = CosmeticMenuTexts.variantLore(
-            languageOf(uuid),
+            language,
             CosmeticMenuTexts.VariantLore(
                 base = variant == null,
-                baseName = cosmetic.name,
+                baseName = cosmetic.displayName(language),
                 tintable = tintable,
-                description = variant?.description ?: cosmetic.description,
+                description = variant?.description(language) ?: cosmetic.description(language),
                 state = state,
                 color = if (selected && tintable) style?.color ?: shownColor else null,
                 keepsColor = tintable && style?.color != null,
@@ -171,16 +175,16 @@ internal object CosmeticPresenter {
                 balance = balance(player),
                 requiredHours = variant?.playtimeHours ?: cosmetic.playtimeHours,
                 currentHours = PlaytimeHours.cached(uuid),
-                unlockHint = variant?.unlockHint ?: cosmetic.unlockHint,
+                unlockHint = variant?.unlockHint(language) ?: cosmetic.unlockHint(language),
                 saleWindow = SaleWindow.of(cosmetic, now),
                 availableFrom = cosmetic.availableFrom,
                 availableUntil = cosmetic.availableUntil,
             )
         )
         val name = if (variant == null) {
-            CosmeticMenuTexts.entryName(cosmetic.name, cosmetic.rarity)
+            CosmeticMenuTexts.entryName(cosmetic.displayName(language), cosmetic.rarity)
         } else {
-            CosmeticMenuTexts.literal(variant.name, CosmeticMenuTexts.WHITE)
+            CosmeticMenuTexts.literal(variant.displayName(language), CosmeticMenuTexts.WHITE)
         }
         return cosmeticIcon(cosmetic.slot, variant?.model ?: cosmetic.model, shownColor, glint = selected).named(name, lore)
     }

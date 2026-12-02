@@ -1,5 +1,7 @@
 package dev.slne.surf.lobby.minestom.cosmetic.menu
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.description
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.api.minestom.dialog.base
 import dev.slne.surf.api.minestom.dialog.builder.DialogTypeBuilder
 import dev.slne.surf.api.minestom.dialog.callback.DialogResponseView
@@ -66,7 +68,7 @@ internal object ColorDialog {
         player.closeInventory()
         player.showDialog(dialog {
             base {
-                title(lit(CosmeticMenuTexts.colorTitle(language, resolved.displayName)))
+                title(lit(CosmeticMenuTexts.colorTitle(language, resolved.displayName(language))))
                 body {
                     item {
                         item(cosmeticIcon(cosmetic.slot, resolved.model, current))
@@ -148,11 +150,11 @@ internal object PetDialog {
         player.closeInventory()
         player.showDialog(dialog {
             base {
-                title(lit(CosmeticMenuTexts.petTitle(language, cosmetic.name)))
+                title(lit(CosmeticMenuTexts.petTitle(language, cosmetic.displayName(language))))
                 body {
                     item {
                         item(cosmeticIcon(cosmetic.slot, resolved.model, resolved.color))
-                        simpleDescription(lit(settings.name ?: resolved.displayName))
+                        simpleDescription(lit(settings.name ?: resolved.displayName(language)))
                     }
                     errorKey?.let { plainMessage(txt(language, it, CosmeticMenuTexts.RED)) }
                 }
@@ -260,11 +262,11 @@ internal object EffectDialog {
         player.closeInventory()
         player.showDialog(dialog {
             base {
-                title(lit(resolved.displayName))
+                title(lit(resolved.displayName(language)))
                 body {
                     item {
                         item(cosmeticIcon(cosmetic.slot, resolved.model, resolved.color))
-                        if (cosmetic.description.isNotBlank()) simpleDescription(lit(cosmetic.description, CosmeticMenuTexts.GRAY))
+                        if (cosmetic.description(language).isNotBlank()) simpleDescription(lit(cosmetic.description(language), CosmeticMenuTexts.GRAY))
                     }
                 }
                 input {

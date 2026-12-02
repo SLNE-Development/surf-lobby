@@ -43,10 +43,10 @@ object CosmeticCatalogValidation {
         if (!CosmeticRules.isValidCosmeticId(cosmetic.id)) {
             fail("id", "must match ${CosmeticRules.KEY_PATTERN.pattern} with at most $COSMETIC_ID_MAX_LENGTH characters")
         }
-        checkText(cosmetic.name, NAME_MAX_LENGTH, "name", allowEmpty = false, ::fail)
-        checkText(cosmetic.description, DESCRIPTION_MAX_LENGTH, "description", allowEmpty = true, ::fail)
+        checkTextKey(cosmetic.nameKey, NAME_MAX_LENGTH, "nameKey", allowEmpty = false, ::fail)
+        checkTextKey(cosmetic.descriptionKey, DESCRIPTION_MAX_LENGTH, "descriptionKey", allowEmpty = true, ::fail)
         cosmetic.model?.let { checkText(it, MODEL_MAX_LENGTH, "model", allowEmpty = false, ::fail) }
-        cosmetic.unlockHint?.let { checkText(it, UNLOCK_HINT_MAX_LENGTH, "unlockHint", allowEmpty = false, ::fail) }
+        cosmetic.unlockHintKey?.let { checkTextKey(it, UNLOCK_HINT_MAX_LENGTH, "unlockHintKey", allowEmpty = false, ::fail) }
         checkUnlock(cosmetic.unlockType, cosmetic.price, cosmetic.playtimeHours, "", ::fail)
 
         if (cosmetic.slot == CosmeticSlot.TROPHY && cosmetic.unlockType != UnlockType.GRANT) {
@@ -86,11 +86,11 @@ object CosmeticCatalogValidation {
         if (!CosmeticRules.isValidVariantKey(variant.key)) {
             fail(prefix + "key", "must match ${CosmeticRules.KEY_PATTERN.pattern} with at most $VARIANT_KEY_MAX_LENGTH characters")
         }
-        checkText(variant.name, NAME_MAX_LENGTH, prefix + "name", allowEmpty = false, fail)
-        checkText(variant.description, DESCRIPTION_MAX_LENGTH, prefix + "description", allowEmpty = true, fail)
+        checkTextKey(variant.nameKey, NAME_MAX_LENGTH, prefix + "nameKey", allowEmpty = false, fail)
+        checkTextKey(variant.descriptionKey, DESCRIPTION_MAX_LENGTH, prefix + "descriptionKey", allowEmpty = true, fail)
         variant.model?.let { checkText(it, MODEL_MAX_LENGTH, prefix + "model", allowEmpty = false, fail) }
         variant.petVariant?.let { checkText(it, PET_VARIANT_MAX_LENGTH, prefix + "petVariant", allowEmpty = false, fail) }
-        variant.unlockHint?.let { checkText(it, UNLOCK_HINT_MAX_LENGTH, prefix + "unlockHint", allowEmpty = false, fail) }
+        variant.unlockHintKey?.let { checkTextKey(it, UNLOCK_HINT_MAX_LENGTH, prefix + "unlockHintKey", allowEmpty = false, fail) }
         checkUnlock(variant.unlockType, variant.price, variant.playtimeHours, prefix, fail)
     }
 
@@ -149,6 +149,24 @@ object CosmeticCatalogValidation {
         fail: (String, String) -> Unit,
     ) {
         if (!allowEmpty && value.isBlank()) fail(path, "must not be blank")
+        if (value.length > maxLength) fail(path, "must have at most $maxLength characters")
+    }
+
+    /**
+     * Catalog texts are translation keys only ([CosmeticRules.TEXT_KEY_PATTERN]); [allowEmpty]
+     * lets an empty value mean "no text" (description).
+     */
+    private fun checkTextKey(
+        value: String,
+        maxLength: Int,
+        path: String,
+        allowEmpty: Boolean,
+        fail: (String, String) -> Unit,
+    ) {
+        if (allowEmpty && value.isEmpty()) return
+        if (!CosmeticRules.isValidTextKey(value)) {
+            fail(path, "must be a translation key matching ${CosmeticRules.TEXT_KEY_PATTERN.pattern}")
+        }
         if (value.length > maxLength) fail(path, "must have at most $maxLength characters")
     }
 }

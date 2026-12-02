@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.microservice.cosmetic.db.table
 
+import dev.slne.surf.lobby.core.common.cosmetic.validation.CosmeticRules
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.Op
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.QueryBuilder
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.Table
@@ -50,6 +51,12 @@ object CosmeticSqlChecks {
 
     /** `"column"` is not blank. */
     fun notBlank(column: String): String = "length(btrim(${quote(column)})) > 0"
+
+    /** A catalog text key ([CosmeticRules.TEXT_KEY_PATTERN]); NULL passes, [allowEmpty] lets `''` pass. */
+    fun textKey(column: String, allowEmpty: Boolean = false): String {
+        val match = "${quote(column)} ~ '${CosmeticRules.TEXT_KEY_PATTERN.pattern}'"
+        return if (allowEmpty) "(${quote(column)} = '' OR $match)" else match
+    }
 
     fun quote(column: String): String = "\"$column\""
 }

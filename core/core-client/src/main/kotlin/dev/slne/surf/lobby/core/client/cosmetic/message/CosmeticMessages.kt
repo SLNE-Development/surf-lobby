@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.core.client.cosmetic.message
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticRarity
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
@@ -32,9 +33,10 @@ object CosmeticMessages {
     const val OUTFIT_GONE = "cosmetic.error.outfit-gone"
     private const val UNKNOWN_ITEM = "cosmetic.error.unknown-item"
 
-    /** The name of [cosmetic], or of its [variant] as `Cosmetic (Variant)`. */
-    fun displayName(cosmetic: Cosmetic, variant: CosmeticVariant? = null): String =
-        if (variant == null) cosmetic.name else "${cosmetic.name} (${variant.name})"
+    /** The name of [cosmetic] in [language], or of its [variant] as `Cosmetic (Variant)`. */
+    fun displayName(language: String, cosmetic: Cosmetic, variant: CosmeticVariant? = null): String =
+        if (variant == null) cosmetic.displayName(language)
+        else "${cosmetic.displayName(language)} (${variant.displayName(language)})"
 
     /** The colour names of [rarity] are shown in. */
     fun rarityColor(rarity: CosmeticRarity): TextColor = when (rarity) {

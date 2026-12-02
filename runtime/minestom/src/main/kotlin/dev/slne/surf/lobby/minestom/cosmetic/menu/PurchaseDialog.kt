@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.minestom.cosmetic.menu
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.description
 import dev.slne.surf.api.minestom.dialog.base
 import dev.slne.surf.api.minestom.dialog.dialog
 import dev.slne.surf.api.minestom.dialog.type
@@ -25,7 +26,7 @@ internal object PurchaseDialog {
     /** Reads the current balance and shows the matching dialog for [cosmetic] (or its [variant]). */
     fun open(player: Player, cosmetic: Cosmetic, variant: CosmeticVariant?, back: (Player) -> Unit) {
         val price = CosmeticPresenter.price(cosmetic, variant)
-        val name = CosmeticMessages.displayName(cosmetic, variant)
+        val name = CosmeticMessages.displayName(player.menuLanguage, cosmetic, variant)
         if (price == null) {
             player.sendMessage(CosmeticMessages.purchaseResult(player, PurchaseResult.NotForSale(cosmetic.id, variant?.key), name))
             player.playFailure()
@@ -63,7 +64,7 @@ internal object PurchaseDialog {
             title(CosmeticMenuTexts.literal(CosmeticMenuTexts.purchaseTitle(language, name), CosmeticMenuTexts.WHITE))
             body {
                 item { item(preview) }
-                plainMessage(CosmeticMenuTexts.purchaseSubtitle(language, cosmetic.rarity, cosmetic.slot, variant?.description ?: cosmetic.description))
+                plainMessage(CosmeticMenuTexts.purchaseSubtitle(language, cosmetic.rarity, cosmetic.slot, variant?.description(language) ?: cosmetic.description(language)))
                 plainMessage(CosmeticMenuTexts.purchaseTable(language, price, balance))
             }
             if (cosmetic.slot.equippable) {

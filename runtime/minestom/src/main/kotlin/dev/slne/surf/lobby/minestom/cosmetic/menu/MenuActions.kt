@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.minestom.cosmetic.menu
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticColor
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
@@ -43,7 +44,7 @@ internal object MenuActions {
     /** Equips [cosmetic] and reports a rejection; returns whether it is equipped. */
     suspend fun equipNow(player: Player, cosmetic: Cosmetic): Boolean {
         val result = CosmeticEquipService.equip(player.uuid, cosmetic.id)
-        val failure = CosmeticMessages.equipFailure(player, result, cosmetic.name) ?: return true
+        val failure = CosmeticMessages.equipFailure(player, result, cosmetic.displayName(player.menuLanguage)) ?: return true
         player.sendMessage(failure)
         player.playFailure()
         return false

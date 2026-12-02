@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.core.client.cosmetic.service
 
+import dev.slne.surf.lobby.core.client.i18n.language
 import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.lobby.api.cosmetic.event.CosmeticUnlockEvent
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
@@ -115,7 +116,7 @@ object CosmeticGrantService {
     private fun notifyGranted(playerUuid: UUID, unlock: CosmeticUnlock) {
         val audience = CosmeticPlatform.audience(playerUuid) ?: return
         val cosmetic = CosmeticCatalog[unlock.cosmeticId]
-        val name = cosmetic?.let { c -> CosmeticMessages.displayName(c, unlock.variantKey?.let(c::variant)) } ?: unlock.cosmeticId
+        val name = cosmetic?.let { c -> CosmeticMessages.displayName(audience.language(), c, unlock.variantKey?.let(c::variant)) } ?: unlock.cosmeticId
 
         audience.sendMessage(
             if (cosmetic?.slot == CosmeticSlot.TROPHY) CosmeticMessages.trophyReceived(audience, name) else CosmeticMessages.unlocked(audience, name)

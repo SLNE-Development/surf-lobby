@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.minestom.cosmetic.render.pet
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.api.minestom.extension.editEntityMeta
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
@@ -141,7 +142,7 @@ internal object PetRenderer : SlotRenderer {
         state.sitting = settings.behavior == PetBehavior.SIT
 
         creature.editEntityMeta<EntityMeta> { meta ->
-            meta.customName = Component.text(settings.name ?: state.cosmetic.displayName)
+            meta.customName = Component.text(settings.name ?: state.cosmetic.displayName("de"))
             meta.isCustomNameVisible = settings.showName
             if (meta is AgeableMobMeta) meta.isBaby = settings.baby && details?.canBeBaby == true
             if (meta is TameableAnimalMeta) {

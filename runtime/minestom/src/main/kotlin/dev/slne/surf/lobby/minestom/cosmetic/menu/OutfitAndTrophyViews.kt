@@ -1,5 +1,7 @@
 package dev.slne.surf.lobby.minestom.cosmetic.menu
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.description
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.api.minestom.dialog.base
 import dev.slne.surf.api.minestom.dialog.dialog
 import dev.slne.surf.api.minestom.dialog.type
@@ -83,7 +85,7 @@ object OutfitsView : CosmeticMenuView<OutfitsData>(3) {
                     var item = menuItem(
                         Material.ARMOR_STAND,
                         CosmeticMenuTexts.literal(outfit.name, CosmeticMenuTexts.WHITE),
-                        CosmeticMenuTexts.outfitLore(language, lines(outfit)),
+                        CosmeticMenuTexts.outfitLore(language, lines(language, outfit)),
                     )
                     if (current != null && outfit.items.isNotEmpty() && outfit.items.toSet() == current) {
                         item = item.with(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)
@@ -99,12 +101,12 @@ object OutfitsView : CosmeticMenuView<OutfitsData>(3) {
         render.button(22, closeItem(language)) { it.closeForPlayer() }
     }
 
-    private fun lines(outfit: Outfit): List<CosmeticMenuTexts.OutfitLine> = outfit.items.map { item ->
+    private fun lines(language: String, outfit: Outfit): List<CosmeticMenuTexts.OutfitLine> = outfit.items.map { item ->
         val cosmetic = CosmeticCatalog[item.cosmeticId]
         CosmeticMenuTexts.OutfitLine(
             slot = item.slot,
-            name = cosmetic?.name ?: item.cosmeticId,
-            variantName = item.variantKey?.let { key -> cosmetic?.variant(key)?.name ?: key },
+            name = cosmetic?.displayName(language) ?: item.cosmeticId,
+            variantName = item.variantKey?.let { key -> cosmetic?.variant(key)?.displayName(language) ?: key },
             color = item.color,
         )
     }
@@ -114,7 +116,7 @@ object OutfitsView : CosmeticMenuView<OutfitsData>(3) {
             when (val result = CosmeticOutfitService.apply(player.uuid, outfit.position)) {
                 is OutfitApplyResult.Applied -> player.sendMessage(
                     CosmeticMenuTexts.outfitApplied(
-                        player.menuLanguage, result.outfit.name, result.skipped.map { CosmeticCatalog[it.cosmeticId]?.name ?: it.cosmeticId },
+                        player.menuLanguage, result.outfit.name, result.skipped.map { CosmeticCatalog[it.cosmeticId]?.displayName(player.menuLanguage) ?: it.cosmeticId },
                     )
                 )
 
@@ -340,12 +342,12 @@ object TrophiesView : CosmeticMenuView<TrophiesData>(4) {
         MenuPaging.page(trophies, page, PAGE_SIZE).forEachIndexed { index, trophy ->
             val cosmetic = CosmeticCatalog[trophy.cosmeticId]
             val icon = cosmeticIcon(CosmeticSlot.TROPHY, cosmetic?.model, glint = trophy.equipped)
-            val name = cosmetic?.name ?: trophy.cosmeticId
+            val name = cosmetic?.displayName(language) ?: trophy.cosmeticId
             val rarity = cosmetic?.rarity ?: CosmeticRarity.COMMON
             val lore = CosmeticMenuTexts.trophyLore(
                 language,
                 rarity,
-                cosmetic?.description.orEmpty(),
+                cosmetic?.description(language).orEmpty(),
                 trophy.unlockedAt,
                 selected = trophy.equipped,
                 selectedBy = if (data.own) null else data.targetName,

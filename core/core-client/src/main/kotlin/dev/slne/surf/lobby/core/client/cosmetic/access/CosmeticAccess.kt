@@ -1,5 +1,7 @@
 package dev.slne.surf.lobby.core.client.cosmetic.access
 
+import dev.slne.surf.lobby.core.client.i18n.language
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
@@ -109,7 +111,7 @@ object CosmeticAccess {
                 if (CosmeticEquipService.unequipUnusable(playerUuid, slot, equipped.cosmeticId)) {
                     emptied += slot
                     CosmeticPlatform.audience(playerUuid)
-                        ?.let { it.sendMessage(CosmeticMessages.unequippedUnavailable(it, cosmetic?.name ?: equipped.cosmeticId)) }
+                        ?.let { it.sendMessage(CosmeticMessages.unequippedUnavailable(it, cosmetic?.displayName(it.language()) ?: equipped.cosmeticId)) }
                 }
             } catch (e: CancellationException) {
                 throw e

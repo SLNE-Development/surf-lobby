@@ -56,5 +56,8 @@ fun translate(uuid: UUID, key: String, vararg placeholders: Pair<String, Any?>):
 fun translate(language: String, key: String, vararg placeholders: Pair<String, Any?>): Component =
     SurfTranslationsApi.translate(language, key, *placeholders)
 
+/** The language (`de`, `en`) of this audience. */
+fun Audience.language(): String = SurfTranslationsApi.language(this)
+
 /** The language (`de`, `en`) of the player [uuid]. */
 fun languageOf(uuid: UUID): String = SurfTranslationsApi.language(uuid)

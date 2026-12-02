@@ -27,7 +27,7 @@ object CosmeticTestData {
     ) = Cosmetic(
         id = id,
         slot = slot,
-        name = id.replaceFirstChar { it.uppercase() },
+        nameKey = "cosmetic.catalog.$id.name",
         model = model,
         tintable = tintable,
         defaultColor = defaultColor,
@@ -55,7 +55,7 @@ object CosmeticTestData {
     ) = CosmeticVariant(
         cosmeticId = cosmeticId,
         key = key,
-        name = key.replaceFirstChar { it.uppercase() },
+        nameKey = "cosmetic.catalog.$cosmeticId.$key.name",
         model = model,
         tintable = tintable,
         unlockType = unlockType,

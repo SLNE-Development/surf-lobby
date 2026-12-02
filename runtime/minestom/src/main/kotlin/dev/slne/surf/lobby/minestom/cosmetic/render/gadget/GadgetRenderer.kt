@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.minestom.cosmetic.render.gadget
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.lobby.core.client.cosmetic.menu.CosmeticMenuTexts
 import dev.slne.surf.lobby.core.client.i18n.languageOf
 import dev.slne.surf.lobby.core.client.i18n.translate
@@ -106,7 +107,7 @@ internal object GadgetRenderer : SlotRenderer {
             GadgetType.GRAPPLE -> Material.FISHING_ROD
             null -> Material.BLAZE_ROD
         }
-        val name = Component.text(cosmetic.displayName, CosmeticMessages.rarityColor(cosmetic.cosmetic.rarity))
+        val name = Component.text(cosmetic.displayName(languageOf(player.uuid)), CosmeticMessages.rarityColor(cosmetic.cosmetic.rarity))
             .decoration(TextDecoration.ITALIC, false)
         return modelItem(cosmetic.model, cosmetic.color, fallback)
             .with(DataComponents.CUSTOM_NAME, name)
@@ -140,18 +141,18 @@ internal object GadgetRenderer : SlotRenderer {
         if (remaining <= Duration.ZERO) {
             showingCooldown -= player.uuid
             if (player.heldSlot.toInt() == HotbarSlots.GADGET) {
-                player.sendActionBar(player.translate("cosmetic.gadget.ready", "name" to cosmetic.name))
+                player.sendActionBar(player.translate("cosmetic.gadget.ready", "name" to cosmetic.displayName(languageOf(player.uuid))))
             }
             return
         }
         if (player.heldSlot.toInt() != HotbarSlots.GADGET) return
-        player.sendActionBar(cooldownBar(cosmetic, remaining))
+        player.sendActionBar(cooldownBar(languageOf(player.uuid), cosmetic, remaining))
     }
 
-    private fun cooldownBar(cosmetic: Cosmetic, remaining: Duration): Component {
+    private fun cooldownBar(language: String, cosmetic: Cosmetic, remaining: Duration): Component {
         val (filled, empty) = GadgetMath.cooldownBar(remaining, CosmeticCooldowns.gadgetCooldown(cosmetic))
         return Component.text()
-            .append(Component.text(cosmetic.name + " ", NamedTextColor.GRAY))
+            .append(Component.text(cosmetic.displayName(language) + " ", NamedTextColor.GRAY))
             .append(Component.text("|".repeat(filled), NamedTextColor.GREEN))
             .append(Component.text("|".repeat(empty), NamedTextColor.DARK_GRAY))
             .append(Component.text(" " + GadgetMath.cooldownText(remaining), NamedTextColor.GRAY))

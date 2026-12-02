@@ -1,5 +1,8 @@
 package dev.slne.surf.lobby.core.client.cosmetic.service
 
+import dev.slne.surf.core.api.i18n.SurfTranslationsApi
+import dev.slne.surf.lobby.core.client.i18n.language
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.api.cosmetic.result.EquipResult
@@ -41,7 +44,7 @@ sealed interface ActionCheck {
         is NotUsable -> CosmeticMessages.equipFailure(
             receiver,
             CosmeticUsability.toEquipRejection(cosmetic.id, usability) ?: EquipResult.Inactive(cosmetic.id),
-            cosmetic.name,
+            cosmetic.displayName(receiver.language()),
         )
 
         is CoolingDown -> CosmeticMessages.cooldown(receiver, remaining)
@@ -55,10 +58,11 @@ sealed interface ActionCheck {
  */
 object CosmeticActions {
 
-    /** The emote [input] means: an emote id, or an emote name (case-insensitive). */
+    /** The emote [input] means: an emote id, or an emote name in any language (case-insensitive). */
     fun findEmote(input: String): Cosmetic? {
         val emotes = CosmeticCatalog.bySlot(CosmeticSlot.EMOTE)
-        return emotes.firstOrNull { it.id == input } ?: emotes.firstOrNull { it.name.equals(input, ignoreCase = true) }
+        return emotes.firstOrNull { it.id == input }
+            ?: emotes.firstOrNull { emote -> SurfTranslationsApi.languages.any { emote.displayName(it).equals(input, ignoreCase = true) } }
     }
 
     /** The emotes the player may play now, in catalog order. */

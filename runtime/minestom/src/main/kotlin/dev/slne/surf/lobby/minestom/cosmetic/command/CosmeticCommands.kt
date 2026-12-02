@@ -1,5 +1,7 @@
 package dev.slne.surf.lobby.minestom.cosmetic.command
 
+import dev.slne.surf.lobby.core.client.i18n.language
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.api.minestom.command.dsl.commandAPICommand
 import dev.slne.surf.api.minestom.command.dsl.playerExecutor
 import dev.slne.surf.api.minestom.command.dsl.stringArgument
@@ -85,7 +87,7 @@ fun cosmeticAdminActions() = listOf(
             val cosmeticId = args.get<String>("cosmetic")
             val variantKey = args.getOptional<String>("variante")
             val result = CosmeticGrantService.grant(target.uuid, cosmeticId, variantKey)
-            sender.sendMessage(CosmeticMessages.grantResult(sender, result, target.name, displayName(cosmeticId, variantKey)))
+            sender.sendMessage(CosmeticMessages.grantResult(sender, result, target.name, displayName(sender.language(), cosmeticId, variantKey)))
         }
     },
 
@@ -104,7 +106,7 @@ fun cosmeticAdminActions() = listOf(
             val cosmeticId = args.get<String>("cosmetic")
             val variantKey = args.getOptional<String>("variante")
             val removed = CosmeticGrantService.revoke(target.uuid, cosmeticId, variantKey)
-            sender.sendMessage(CosmeticMessages.revokeResult(sender, removed, target.name, displayName(cosmeticId, variantKey)))
+            sender.sendMessage(CosmeticMessages.revokeResult(sender, removed, target.name, displayName(sender.language(), cosmeticId, variantKey)))
         }
     },
 
@@ -146,7 +148,7 @@ fun trophyAdminActions() = listOf(
             if (!checkTrophy(trophyId, sender)) return@anyExecutorSuspend
 
             val result = CosmeticGrantService.grant(target.uuid, trophyId, requiredSlot = CosmeticSlot.TROPHY)
-            sender.sendMessage(CosmeticMessages.grantResult(sender, result, target.name, displayName(trophyId, null)))
+            sender.sendMessage(CosmeticMessages.grantResult(sender, result, target.name, displayName(sender.language(), trophyId, null)))
         }
     },
 
@@ -165,7 +167,7 @@ fun trophyAdminActions() = listOf(
             if (!checkTrophy(trophyId, sender)) return@anyExecutorSuspend
 
             val removed = CosmeticGrantService.revoke(target.uuid, trophyId, requiredSlot = CosmeticSlot.TROPHY)
-            sender.sendMessage(CosmeticMessages.revokeResult(sender, removed, target.name, displayName(trophyId, null)))
+            sender.sendMessage(CosmeticMessages.revokeResult(sender, removed, target.name, displayName(sender.language(), trophyId, null)))
         }
     },
 )
@@ -191,8 +193,8 @@ private fun checkTrophy(cosmeticId: String, sender: Audience): Boolean =
         }
     }
 
-private fun displayName(cosmeticId: String, variantKey: String?): String {
+private fun displayName(language: String, cosmeticId: String, variantKey: String?): String {
     val cosmetic = CosmeticCatalog[cosmeticId] ?: return if (variantKey == null) cosmeticId else "$cosmeticId ($variantKey)"
     val variant = variantKey?.let(cosmetic::variant)
-    return if (variantKey != null && variant == null) "${cosmetic.name} ($variantKey)" else CosmeticMessages.displayName(cosmetic, variant)
+    return if (variantKey != null && variant == null) "${cosmetic.displayName(language)} ($variantKey)" else CosmeticMessages.displayName(language, cosmetic, variant)
 }
