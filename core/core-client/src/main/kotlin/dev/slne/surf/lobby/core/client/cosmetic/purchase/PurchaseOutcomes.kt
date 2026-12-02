@@ -4,6 +4,8 @@ import dev.slne.surf.core.api.transaction.PendingTransactionResult
 import dev.slne.surf.core.api.transaction.TransactionState
 import dev.slne.surf.core.api.transaction.transactional.PendingExecutionDecision
 import dev.slne.surf.core.api.transaction.transactional.PendingExecutionResult
+import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
+import dev.slne.surf.lobby.api.cosmetic.model.UnlockType
 import dev.slne.surf.lobby.api.cosmetic.result.PurchaseResult
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.CosmeticPurchase
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.PurchaseState
@@ -47,6 +49,31 @@ enum class RecoveryAction {
 
 /** The pure decisions of the purchase flow (spec 7.5). */
 object PurchaseOutcomes {
+
+    /**
+     * The checks only a lobby server can make, before anything is stored: the microservice knows
+     * no permissions and treats PREMIUM entries as owned, so a purchase whose buyer is not
+     * [online] on this server (permissions cannot be checked) is [PurchaseResult.NoPermission],
+     * as is one without the use permission of [cosmetic] (the cached catalog entry, `null` if
+     * unknown here: [PurchaseResult.UnknownCosmetic]). A variant of a PREMIUM cosmetic needs the
+     * premium base ([baseUnlocked], only asked then).
+     */
+    fun localRejection(
+        cosmeticId: String,
+        variantKey: String?,
+        cosmetic: Cosmetic?,
+        online: Boolean,
+        hasUsePermission: (Cosmetic) -> Boolean,
+        baseUnlocked: (Cosmetic) -> Boolean,
+    ): PurchaseResult? {
+        if (!online) return PurchaseResult.NoPermission(cosmeticId)
+        if (cosmetic == null) return PurchaseResult.UnknownCosmetic(cosmeticId)
+        if (!hasUsePermission(cosmetic)) return PurchaseResult.NoPermission(cosmeticId)
+        if (variantKey != null && cosmetic.unlockType == UnlockType.PREMIUM && !baseUnlocked(cosmetic)) {
+            return PurchaseResult.BaseNotOwned(cosmeticId, variantKey)
+        }
+        return null
+    }
 
     /** Maps the answer of `attachPurchaseTransaction` to the decision on the Funken reservation. */
     fun attachOutcome(result: PurchaseUpdateResult): AttachOutcome = when (result) {

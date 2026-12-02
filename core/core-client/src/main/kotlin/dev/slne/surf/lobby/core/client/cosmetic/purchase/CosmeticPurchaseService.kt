@@ -6,7 +6,6 @@ import dev.slne.surf.core.api.transaction.data.TransactionData
 import dev.slne.surf.core.api.transaction.user.TransactionUser
 import dev.slne.surf.lobby.api.cosmetic.event.CosmeticUnlockEvent
 import dev.slne.surf.lobby.api.cosmetic.model.UnlockSource
-import dev.slne.surf.lobby.api.cosmetic.model.UnlockType
 import dev.slne.surf.lobby.api.cosmetic.result.PurchaseResult
 import dev.slne.surf.lobby.core.client.cosmetic.access.CosmeticAccess
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
@@ -30,7 +29,9 @@ private val log = logger()
 /**
  * Buying cosmetics and variants with Funken (spec 7.5):
  *
- * 1. checks on this server (use permission, premium base), generates a purchase id and calls
+ * 1. checks on this server (the player is online here, use permission, premium base: the
+ *    microservice knows no permissions, so a player on another server gets
+ *    [PurchaseResult.NoPermission]), generates a purchase id and calls
  *    `createPurchase` (the microservice validates and stores PENDING with the catalog price),
  * 2. reserves the price on currency [Funken.CURRENCY_NAME] with
  *    `TransactionUser.withPendingWithdrawalDecision` (additional data `cosmetic`, `variant`,
@@ -124,18 +125,19 @@ object CosmeticPurchaseService {
         }
     }
 
-    /** Checks that need this server: the use permission and, for variants, a usable base. */
-    private fun localRejection(playerUuid: UUID, cosmeticId: String, variantKey: String?): PurchaseResult? {
-        if (!CosmeticPlatform.isOnline(playerUuid)) return null
-        val cosmetic = CosmeticCatalog[cosmeticId] ?: return null
-        if (!CosmeticPlatform.hasPermission(playerUuid, CosmeticPermissions.use(cosmetic))) {
-            return PurchaseResult.NoPermission(cosmeticId)
-        }
-        if (variantKey != null && cosmetic.unlockType == UnlockType.PREMIUM && !CosmeticAccess.isUnlocked(playerUuid, cosmetic)) {
-            return PurchaseResult.BaseNotOwned(cosmeticId, variantKey)
-        }
-        return null
-    }
+    /**
+     * Checks that need this server ([PurchaseOutcomes.localRejection]): the player is online here,
+     * has the use permission and, for variants of a premium cosmetic, the premium base.
+     */
+    private fun localRejection(playerUuid: UUID, cosmeticId: String, variantKey: String?): PurchaseResult? =
+        PurchaseOutcomes.localRejection(
+            cosmeticId = cosmeticId,
+            variantKey = variantKey,
+            cosmetic = CosmeticCatalog[cosmeticId],
+            online = CosmeticPlatform.isOnline(playerUuid),
+            hasUsePermission = { CosmeticPlatform.hasPermission(playerUuid, CosmeticPermissions.use(it)) },
+            baseUnlocked = { CosmeticAccess.isUnlocked(playerUuid, it) },
+        )
 
     private fun transactionData(cosmeticId: String, variantKey: String?, purchaseId: UUID): Set<TransactionData> = buildSet {
         add(TransactionData.of(DATA_COSMETIC, cosmeticId))

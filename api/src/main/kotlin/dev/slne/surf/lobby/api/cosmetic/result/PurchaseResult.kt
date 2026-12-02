@@ -40,7 +40,10 @@ sealed interface PurchaseResult {
     @Serializable
     data class AlreadyPending(val cosmeticId: String, val variantKey: String?) : PurchaseResult
 
-    /** The player lacks `surf.lobby.cosmetic.use.<id>`. */
+    /**
+     * The player lacks `surf.lobby.cosmetic.use.<id>`, or is not on the lobby server asked to buy
+     * (permissions can only be checked there).
+     */
     @Serializable
     data class NoPermission(val cosmeticId: String) : PurchaseResult
 

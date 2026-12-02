@@ -24,19 +24,23 @@ import java.util.*
  * [CosmeticPlayerCache] and notifies the listeners (and fires
  * [CosmeticEquipEvent][dev.slne.surf.lobby.api.cosmetic.event.CosmeticEquipEvent]).
  *
- * Permission checks need the player on this server; for players elsewhere only the
- * microservice's checks apply and their next join re-checks the rule.
+ * Permission checks need the player on this server and the microservice knows no permissions
+ * (it treats PREMIUM entries as owned), so equipping and selecting a variant require the player to
+ * be online here ([EquipResult.NoPermission] / [StyleResult.NotOwned] otherwise). Unequipping works
+ * for every player.
  */
 object CosmeticEquipService {
 
-    /** Equips [cosmeticId] in its slot, replacing what was equipped there. */
+    /**
+     * Equips [cosmeticId] in its slot, replacing what was equipped there. The player must be online
+     * on this server, so the permissions can be checked ([EquipResult.NoPermission] otherwise).
+     */
     suspend fun equip(playerUuid: UUID, cosmeticId: String): EquipResult {
         val cosmetic = CosmeticCatalog[cosmeticId] ?: return EquipResult.UnknownCosmetic(cosmeticId)
         if (!cosmetic.slot.equippable) return EquipResult.NotEquippable(cosmeticId)
+        if (!CosmeticPlatform.isOnline(playerUuid)) return EquipResult.NoPermission(cosmeticId)
 
-        if (CosmeticPlatform.isOnline(playerUuid)) {
-            CosmeticUsability.toEquipRejection(cosmeticId, CosmeticAccess.usability(playerUuid, cosmetic))?.let { return it }
-        }
+        CosmeticUsability.toEquipRejection(cosmeticId, CosmeticAccess.usability(playerUuid, cosmetic))?.let { return it }
 
         val result = cosmeticRpcService.saveEquipped(playerUuid, cosmetic.slot, cosmeticId)
         if (result is EquipResult.Equipped) applyEquipped(playerUuid, result.slot, result.cosmeticId)
@@ -62,11 +66,12 @@ object CosmeticEquipService {
 
     /**
      * Selects [variantKey] (`null` = base) and [color] (`null` = default colour) for [cosmeticId].
-     * A premium variant needs its permission on this server.
+     * A variant needs the player online on this server (a premium variant needs its permission).
      */
     suspend fun saveStyle(playerUuid: UUID, cosmeticId: String, variantKey: String?, color: CosmeticColor?): StyleResult {
-        val cosmetic = CosmeticCatalog[cosmeticId]
-        if (cosmetic != null && variantKey != null && CosmeticPlatform.isOnline(playerUuid)) {
+        if (variantKey != null) {
+            if (!CosmeticPlatform.isOnline(playerUuid)) return StyleResult.NotOwned(cosmeticId, variantKey)
+            val cosmetic = CosmeticCatalog[cosmeticId] ?: return StyleResult.UnknownCosmetic(cosmeticId)
             val variant = cosmetic.variant(variantKey) ?: return StyleResult.UnknownVariant(cosmeticId, variantKey)
             if (!CosmeticAccess.isUnlocked(playerUuid, variant)) return StyleResult.NotOwned(cosmeticId, variantKey)
         }

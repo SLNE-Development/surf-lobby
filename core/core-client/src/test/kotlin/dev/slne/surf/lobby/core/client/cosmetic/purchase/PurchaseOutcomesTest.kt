@@ -11,13 +11,17 @@ import dev.slne.surf.core.api.transaction.data.TransactionData
 import dev.slne.surf.core.api.transaction.transactional.PendingExecutionDecision
 import dev.slne.surf.core.api.transaction.transactional.PendingExecutionResult
 import dev.slne.surf.core.api.transaction.transactional.PendingLifecycleFailure
+import dev.slne.surf.lobby.api.cosmetic.model.UnlockType
 import dev.slne.surf.lobby.api.cosmetic.result.PurchaseResult
 import dev.slne.surf.lobby.core.client.cosmetic.CosmeticTestData.NOW
 import dev.slne.surf.lobby.core.client.cosmetic.CosmeticTestData.PLAYER
+import dev.slne.surf.lobby.core.client.cosmetic.CosmeticTestData.cosmetic
+import dev.slne.surf.lobby.core.client.cosmetic.CosmeticTestData.variant
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.CosmeticPurchase
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.PurchaseState
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.PurchaseUpdateResult
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -120,5 +124,42 @@ class PurchaseOutcomesTest {
         override suspend fun commit(): TransactionCommitResult = error("not needed")
         override suspend fun rollback(): TransactionRollbackResult = error("not needed")
         override suspend fun refresh(): Transaction? = this
+    }
+
+    @Test
+    fun `purchases need the buyer online on this server`() {
+        val hat = cosmetic("hat", unlockType = UnlockType.PURCHASE)
+        // A remote API call used to skip every permission check.
+        assertEquals(
+            PurchaseResult.NoPermission("hat"),
+            PurchaseOutcomes.localRejection("hat", null, hat, online = false, hasUsePermission = { true }, baseUnlocked = { true }),
+        )
+        assertNull(PurchaseOutcomes.localRejection("hat", null, hat, online = true, hasUsePermission = { true }, baseUnlocked = { false }))
+    }
+
+    @Test
+    fun `purchases need the use permission and a known cosmetic`() {
+        val hat = cosmetic("hat", unlockType = UnlockType.PURCHASE)
+        assertEquals(
+            PurchaseResult.NoPermission("hat"),
+            PurchaseOutcomes.localRejection("hat", null, hat, online = true, hasUsePermission = { false }, baseUnlocked = { true }),
+        )
+        assertEquals(
+            PurchaseResult.UnknownCosmetic("missing"),
+            PurchaseOutcomes.localRejection("missing", null, null, online = true, hasUsePermission = { true }, baseUnlocked = { true }),
+        )
+    }
+
+    @Test
+    fun `a variant of a premium cosmetic needs the premium base`() {
+        val premium = cosmetic("crown", unlockType = UnlockType.PREMIUM, variants = listOf(variant("crown", "gold", UnlockType.PURCHASE)))
+        assertEquals(
+            PurchaseResult.BaseNotOwned("crown", "gold"),
+            PurchaseOutcomes.localRejection("crown", "gold", premium, online = true, hasUsePermission = { true }, baseUnlocked = { false }),
+        )
+        assertNull(PurchaseOutcomes.localRejection("crown", "gold", premium, online = true, hasUsePermission = { true }, baseUnlocked = { true }))
+        // Only asked for premium bases.
+        val bought = cosmetic("hat", unlockType = UnlockType.PURCHASE, variants = listOf(variant("hat", "gold", UnlockType.PURCHASE)))
+        assertNull(PurchaseOutcomes.localRejection("hat", "gold", bought, online = true, hasUsePermission = { true }, baseUnlocked = { error("asked") }))
     }
 }

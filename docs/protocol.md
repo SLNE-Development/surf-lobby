@@ -102,7 +102,10 @@ RPC: `CosmeticRpcService` (`core.common.cosmetic.rpc`), implemented by `Cosmetic
 caches: catalog rows and prices are read from the database on every call. It checks existence,
 slots, `enabled`/`published` and ownership; it knows no permissions, so FREE **and PREMIUM**
 entries count as owned there and the lobby checks `surf.lobby.cosmetic.use.<id>` and
-`surf.lobby.cosmetic.premium.<id>[.<key>]` before calling. All payloads are `@Serializable` final
+`surf.lobby.cosmetic.premium.<id>[.<key>]` before calling. Hence purchases, equips and variant
+selections (also through `SurfCosmeticApi`) require the player to be online on the lobby server
+that is asked; for anyone else it answers `NoPermission` (style: `NotOwned`) without calling the
+microservice. All payloads are `@Serializable` final
 or sealed types; nothing needs registering in `LobbySerializerModule`.
 
 | Method | Returns | Notes |

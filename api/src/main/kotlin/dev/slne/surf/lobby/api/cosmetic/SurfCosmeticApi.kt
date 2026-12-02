@@ -15,7 +15,8 @@ private val instance = requiredService<SurfCosmeticApi>()
  * Non-suspending members answer from the lobby server's local state: the cached catalog and the
  * data of players connected to this server. For players on other servers they return `null`,
  * `false` or an empty result. Suspending members go to the microservice and work for every
- * player; changes for a player on another lobby server reach that server on their next join.
+ * player (except equipping and buying, which check permissions and therefore need the player on
+ * this server); changes for a player on another lobby server reach that server on their next join.
  *
  * A cosmetic is *usable* for a player (see [canUseCosmetic]) when it is
  * [active][Cosmetic.active], the player has `surf.lobby.cosmetic.use.<id>` and it is unlocked:
@@ -55,7 +56,10 @@ interface SurfCosmeticApi {
     /** Opens the wardrobe menu for the player. */
     fun openWardrobe(playerUuid: UUID)
 
-    /** Equips the cosmetic in its slot, replacing what was equipped there. */
+    /**
+     * Equips the cosmetic in its slot, replacing what was equipped there. The player must be on
+     * this server (permissions are checked here); otherwise [EquipResult.NoPermission].
+     */
     suspend fun equipCosmetic(playerUuid: UUID, cosmeticId: String): EquipResult
 
     /** Empties [slot]. */
@@ -81,7 +85,9 @@ interface SurfCosmeticApi {
 
     /**
      * Buys the cosmetic (or its variant [variantKey]) for the player with Funken at the current
-     * catalog price. The player must be on this server.
+     * catalog price. The player must be on this server (permissions are checked here); otherwise
+     * [PurchaseResult.NoPermission]. While a purchase of the player runs on this server, another
+     * one answers [PurchaseResult.AlreadyPending].
      */
     suspend fun purchaseCosmetic(playerUuid: UUID, cosmeticId: String, variantKey: String? = null): PurchaseResult
 

@@ -39,7 +39,11 @@ sealed interface EquipResult {
     @Serializable
     data class NotOwned(val cosmeticId: String) : EquipResult
 
-    /** The player lacks `surf.lobby.cosmetic.use.<id>` or, for premium cosmetics, the premium permission (lobby only). */
+    /**
+     * The player lacks `surf.lobby.cosmetic.use.<id>` or, for premium cosmetics, the premium
+     * permission, or is not on the lobby server asked to equip (permissions can only be checked
+     * there). Lobby only.
+     */
     @Serializable
     data class NoPermission(val cosmeticId: String) : EquipResult
 }
