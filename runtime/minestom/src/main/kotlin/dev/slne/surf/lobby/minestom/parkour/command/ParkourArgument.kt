@@ -15,7 +15,7 @@ class ParkourArgument(nodeName: String) : CustomArgument<Parkour, String>(
     StringArgument(nodeName),
     { info ->
         ParkourService.getParkour(info.baseValue)
-            ?: throw CommandSyntaxException(ParkourMessages.unknownParkour(info.baseValue))
+            ?: throw CommandSyntaxException(ParkourMessages.unknownParkour(info.sender, info.baseValue))
     }) {
     init {
         replaceSuggestions(ArgumentSuggestions.stringCollection {

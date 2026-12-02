@@ -1,15 +1,12 @@
 package dev.slne.surf.lobby.minestom.parkour.menu
 
-import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.minestom.builder.buildItem
 import dev.slne.surf.api.minestom.inventory.framework.open
-import dev.slne.surf.api.minestom.inventory.framework.titleBuilder
 import dev.slne.surf.lobby.core.client.parkour.menu.ParkourLeaderboardPreferences
 import dev.slne.surf.lobby.core.client.parkour.menu.ParkourMenuContent
 import dev.slne.surf.lobby.core.client.parkour.menu.ParkourMenuTextures
 import dev.slne.surf.lobby.core.client.parkour.menu.ParkourMenuTitles
 import dev.slne.surf.lobby.core.client.parkour.message.ParkourMessages
-import dev.slne.surf.lobby.core.client.parkour.message.parkourColored
 import dev.slne.surf.lobby.core.client.parkour.model.Parkour
 import dev.slne.surf.lobby.core.client.parkour.platform.ParkourPlatform
 import dev.slne.surf.lobby.core.client.parkour.service.ParkourService
@@ -18,9 +15,11 @@ import me.devnatan.inventoryframework.View
 import me.devnatan.inventoryframework.ViewConfigBuilder
 import me.devnatan.inventoryframework.context.RenderContext
 import me.devnatan.inventoryframework.context.SlotClickContext
-import net.kyori.adventure.text.format.TextDecoration
+import me.devnatan.inventoryframework.context.OpenContext
+import net.kyori.adventure.text.Component
 import net.minestom.server.entity.Player
 import net.minestom.server.item.Material
+import java.util.*
 
 /**
  * The parkour menu: the player's own stats (M), the leaderboard (L), the active players (A) and
@@ -36,9 +35,7 @@ object ParkourOverviewView : View() {
 
     override fun onInit(config: ViewConfigBuilder) {
         config
-            .titleBuilder {
-                parkourColored(ParkourMenuTitles.OVERVIEW.toSmallCaps(), TextDecoration.BOLD)
-            }
+            .title(Component.empty())
             .size(5)
             .layout(
                 "OOOOOOOOO",
@@ -50,32 +47,37 @@ object ParkourOverviewView : View() {
             .cancelInteractions()
     }
 
+    override fun onOpen(open: OpenContext) {
+        open.modifyConfig().title(ParkourMenuTitles.title(open.player.uuid, ParkourMenuTitles.OVERVIEW))
+    }
+
     override fun onFirstRender(render: RenderContext) {
         val parkours = ParkourService.parkours
+        val viewer = render.player.uuid
 
         render.layoutSlot('O', outlineItem)
-        render.layoutSlot('C', closeItem).onClick { context ->
+        render.layoutSlot('C', closeItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             context.closeForPlayer()
         }
-        render.layoutSlot('L', leaderBoardItem).onClick { context ->
+        render.layoutSlot('L', leaderBoardItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             context.openForPlayer(ParkourLeaderboardView::class.java)
         }
 
         if (parkours.size <= 1) {
-            render.layoutSlot('S', startItem).onClick { context ->
+            render.layoutSlot('S', startItem(viewer)).onClick { context ->
                 start(context, parkours.firstOrNull())
             }
         } else {
             parkours.take(MAX_PARKOUR_ENTRIES).forEachIndexed { index, parkour ->
-                render.slot(FIRST_PARKOUR_SLOT + index, parkourItem(parkour)).onClick { context ->
+                render.slot(FIRST_PARKOUR_SLOT + index, parkourItem(viewer, parkour)).onClick { context ->
                     start(context, parkour)
                 }
             }
         }
 
-        render.layoutSlot('A', activeItem).onClick { context ->
+        render.layoutSlot('A', activeItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             context.openForPlayer(ParkourActivePlayersView::class.java)
         }
@@ -86,7 +88,7 @@ object ParkourOverviewView : View() {
         val player = context.player
 
         if (parkour == null) {
-            player.sendMessage(ParkourMessages.noParkoursAvailable())
+            player.sendMessage(ParkourMessages.noParkoursAvailable(player))
             return
         }
 
@@ -106,23 +108,23 @@ object ParkourOverviewView : View() {
 }
 
 private fun ownItem(player: Player) = playerHead(player.uuid).named(
-    ParkourMenuContent.ownStatsName,
-    ParkourMenuContent.ownStatsLore(ParkourStatsService.cached(player.uuid))
+    ParkourMenuContent.ownStatsName(player.uuid),
+    ParkourMenuContent.ownStatsLore(player.uuid, ParkourStatsService.cached(player.uuid))
 )
 
-private fun parkourItem(parkour: Parkour) = buildItem(Material.RECOVERY_COMPASS).named(
+private fun parkourItem(viewer: UUID, parkour: Parkour) = buildItem(Material.RECOVERY_COMPASS).named(
     ParkourMenuContent.parkourEntryName(parkour.displayName),
-    ParkourMenuContent.parkourEntryLore(parkour.players.size)
+    ParkourMenuContent.parkourEntryLore(viewer, parkour.players.size)
 )
 
-private val closeItem = playerHeadOf(ParkourMenuTextures.CROSS)
-    .named(ParkourMenuContent.closeName)
+private fun closeItem(viewer: UUID) = playerHeadOf(ParkourMenuTextures.CROSS)
+    .named(ParkourMenuContent.closeName(viewer))
 
-private val leaderBoardItem = buildItem(Material.NETHER_STAR)
-    .named(ParkourMenuContent.leaderboardName)
+private fun leaderBoardItem(viewer: UUID) = buildItem(Material.NETHER_STAR)
+    .named(ParkourMenuContent.leaderboardName(viewer))
 
-private val startItem = buildItem(Material.RECOVERY_COMPASS)
-    .named(ParkourMenuContent.startName)
+private fun startItem(viewer: UUID) = buildItem(Material.RECOVERY_COMPASS)
+    .named(ParkourMenuContent.startName(viewer))
 
-private val activeItem = buildItem(Material.WRITABLE_BOOK)
-    .named(ParkourMenuContent.activePlayersName)
+private fun activeItem(viewer: UUID) = buildItem(Material.WRITABLE_BOOK)
+    .named(ParkourMenuContent.activePlayersName(viewer))

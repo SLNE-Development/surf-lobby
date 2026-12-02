@@ -4,44 +4,46 @@ import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.adventure.buildText
 import dev.slne.surf.api.core.messages.builder.SurfComponentBuilder
 import dev.slne.surf.lobby.api.parkour.model.ParkourStats
+import dev.slne.surf.lobby.core.client.i18n.translate
+import dev.slne.surf.lobby.core.client.parkour.message.inParkourColor
 import dev.slne.surf.lobby.core.client.parkour.message.parkourColored
 import dev.slne.surf.lobby.core.client.parkour.util.formatMillis
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
+import java.util.*
 
 /**
- * The names and lore the parkour menus render.
+ * The names and lore the parkour menus render, each in the language of the [viewer][UUID] the
+ * menu is shown to.
  */
 object ParkourMenuContent {
-    val ownStatsName = primaryHeading("Deine Statistiken")
-    val leaderboardName = primaryHeading("Bestenliste")
-    val startName = primaryHeading("Parkour starten")
-    val activePlayersName = primaryHeading("Aktive Spieler")
-    val closeName = primaryHeading("Schließen")
-    val backName = primaryHeading("Zurück")
+    fun ownStatsName(viewer: UUID) = translate(viewer, "parkour.menu.own-stats")
+    fun leaderboardName(viewer: UUID) = translate(viewer, "parkour.menu.leaderboard")
+    fun startName(viewer: UUID) = translate(viewer, "parkour.menu.start")
+    fun activePlayersName(viewer: UUID) = translate(viewer, "parkour.menu.active-players")
+    fun closeName(viewer: UUID) = translate(viewer, "parkour.menu.close")
+    fun backName(viewer: UUID) = translate(viewer, "parkour.menu.back")
 
-    val previousPageName = buildText { parkourColored("Vorherige Seite") }
-    val nextPageName = buildText { parkourColored("Nächste Seite") }
-    val searchName = buildText { parkourColored("Suchen") }
-    val sortName = buildText { parkourColored("Sortieren") }
+    fun previousPageName(viewer: UUID) = accent(viewer, "parkour.menu.previous-page")
+    fun nextPageName(viewer: UUID) = accent(viewer, "parkour.menu.next-page")
+    fun searchName(viewer: UUID) = accent(viewer, "parkour.menu.search")
+    fun sortName(viewer: UUID) = accent(viewer, "parkour.menu.sort")
 
-    val unknownPlayerName: Component = buildText {
-        parkourColored("#Unbekannt", TextDecoration.BOLD)
-    }
+    fun unknownPlayerName(viewer: UUID): Component = accent(viewer, "parkour.menu.unknown-player")
 
     /**
      * The name of the player [playerName] belongs to, as the active-players menu writes it.
      */
-    fun activePlayerName(playerName: String?): Component =
-        if (playerName == null) unknownPlayerName else buildText {
+    fun activePlayerName(viewer: UUID, playerName: String?): Component =
+        if (playerName == null) unknownPlayerName(viewer) else buildText {
             parkourColored(playerName, TextDecoration.BOLD)
         }
 
     /**
      * The name of a leaderboard entry belonging to [playerName].
      */
-    fun leaderboardEntryName(playerName: String?): Component =
-        if (playerName == null) unknownPlayerName else buildText {
+    fun leaderboardEntryName(viewer: UUID, playerName: String?): Component =
+        if (playerName == null) unknownPlayerName(viewer) else buildText {
             parkourColored(playerName)
         }
 
@@ -49,145 +51,93 @@ object ParkourMenuContent {
      * The lore of a player's entry in the active-players menu. [parkourName] names the parkour they
      * run; it is only shown while the server has several parkours.
      */
-    fun activePlayerLore(currentJumps: Int, parkourName: String? = null) = buildLore {
+    fun activePlayerLore(viewer: UUID, currentJumps: Int, parkourName: String? = null) = buildLore {
         emptyLine()
-        line {
-            parkourColored("Aktueller Lauf".toSmallCaps(), TextDecoration.BOLD)
-        }
+        +accent(viewer, "parkour.menu.current-run-heading")
         if (parkourName != null) {
-            line {
-                spacer("-")
-                appendSpace()
-                parkourColored("Parkour: ")
-                variableValue(parkourName)
-            }
+            +accent(viewer, "parkour.menu.lore-parkour", "parkour" to parkourName)
         }
-        line {
-            spacer("-")
-            appendSpace()
-            parkourColored("Sprünge: ")
-            variableValue(currentJumps)
-        }
+        +accent(viewer, "parkour.menu.lore-jumps", "jumps" to currentJumps)
     }
 
     /**
      * The lore of the player's own stats in the overview menu; `null` if they have never finished
      * a run.
      */
-    fun ownStatsLore(stats: ParkourStats?) = buildLore {
+    fun ownStatsLore(viewer: UUID, stats: ParkourStats?) = buildLore {
         emptyLine()
-        line {
-            parkourColored("Parkourstatistiken".toSmallCaps(), TextDecoration.BOLD)
-        }
+        +accent(viewer, "parkour.menu.stats-heading")
         if (stats == null) {
-            line {
-                spacer("-")
-                appendSpace()
-                parkourColored("Noch keine Läufe")
-            }
+            +accent(viewer, "parkour.menu.lore-no-runs")
         } else {
-            appendStatLines(stats)
+            appendStatLines(viewer, stats)
         }
     }
 
     /** The name of a parkour in the overview of a server with several parkours. */
-    fun parkourEntryName(displayName: String): Component = primaryHeading(displayName)
+    fun parkourEntryName(displayName: String): Component = buildText {
+        primary(displayName.toSmallCaps(), TextDecoration.BOLD)
+    }
 
     /** The lore of a parkour in the overview of a server with several parkours. */
-    fun parkourEntryLore(activePlayers: Int) = buildLore {
+    fun parkourEntryLore(viewer: UUID, activePlayers: Int) = buildLore {
         emptyLine()
-        line {
-            spacer("-")
-            appendSpace()
-            parkourColored("Aktive Spieler: ")
-            variableValue(activePlayers)
-        }
+        +accent(viewer, "parkour.menu.lore-active-players", "players" to activePlayers)
         emptyLine()
-        line {
-            spacer("Klicke, um den Parkour zu starten.")
-        }
+        +accent(viewer, "parkour.menu.lore-click-to-start")
     }
 
     /**
      * The lore of a leaderboard entry ranked [rank] under [sortType].
      */
     fun leaderboardEntryLore(
+        viewer: UUID,
         stats: ParkourStats,
         rank: Int,
         sortType: ParkourLeaderboardSortType
     ) = buildLore {
         emptyLine()
-        line {
-            parkourColored("Platzierung".toSmallCaps(), TextDecoration.BOLD)
-            appendSpace()
-            spacer("(${sortType.label})")
-        }
-        line {
-            spacer("-")
-            appendSpace()
-            parkourColored("Rang: ")
-            variableValue("#$rank")
-        }
+        +accent(viewer, "parkour.menu.ranking-heading", "sort" to sortType.label(viewer))
+        +accent(viewer, "parkour.menu.lore-rank", "rank" to "#$rank")
         emptyLine()
-        line {
-            parkourColored("Parkourstatistiken".toSmallCaps(), TextDecoration.BOLD)
-        }
-        appendStatLines(stats)
+        +accent(viewer, "parkour.menu.stats-heading")
+        appendStatLines(viewer, stats)
     }
 
     /**
      * The lore of the sort button, marking [selected] as the sorting in use.
      */
-    fun sortLore(selected: ParkourLeaderboardSortType) = buildLore {
+    fun sortLore(viewer: UUID, selected: ParkourLeaderboardSortType) = buildLore {
         emptyLine()
-        line { parkourColored("Sortierung".toSmallCaps(), TextDecoration.BOLD) }
+        +accent(viewer, "parkour.menu.sort-heading")
 
         ParkourLeaderboardSortType.entries.forEach { type ->
+            val label = type.label(viewer)
             line {
                 if (selected == type) {
                     appendSpace()
                     spacer("-")
                     appendSpace()
-                    parkourColored(type.label)
+                    parkourColored(label)
                 } else {
                     spacer("-")
                     appendSpace()
-                    white(type.label)
+                    white(label)
                 }
             }
         }
     }
 
-    private fun LoreBuilder.appendStatLines(stats: ParkourStats) {
-        line {
-            spacer("-")
-            appendSpace()
-            parkourColored("Highscore: ")
-            variableValue(stats.highscore)
-        }
-        line {
-            spacer("-")
-            appendSpace()
-            parkourColored("Versuche: ")
-            variableValue(stats.totalRuns)
-        }
-        line {
-            spacer("-")
-            appendSpace()
-            parkourColored("Gesamtsprünge: ")
-            variableValue(stats.totalJumps)
-        }
-        line {
-            spacer("-")
-            appendSpace()
-            parkourColored("Durchschnittliche Zeit: ")
-            variableValue(formatMillis(stats.averageTimeMillis))
-        }
+    private fun LoreBuilder.appendStatLines(viewer: UUID, stats: ParkourStats) {
+        +accent(viewer, "parkour.menu.lore-highscore", "highscore" to stats.highscore)
+        +accent(viewer, "parkour.menu.lore-tries", "tries" to stats.totalRuns)
+        +accent(viewer, "parkour.menu.lore-total-jumps", "jumps" to stats.totalJumps)
+        +accent(viewer, "parkour.menu.lore-average-time", "time" to formatMillis(stats.averageTimeMillis))
     }
 
-    private fun primaryHeading(text: String): Component = buildText {
-        primary(text.toSmallCaps(), TextDecoration.BOLD)
-    }
+    /** [key] for [viewer] in the parkour accent colour. */
+    private fun accent(viewer: UUID, key: String, vararg placeholders: Pair<String, Any?>): Component =
+        translate(viewer, key, *placeholders).inParkourColor()
 }
 
 /**

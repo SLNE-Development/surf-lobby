@@ -1,1 +1,82 @@
+# Texts of the parkour (commands, run messages, action bar, menus, leaderboard, search dialog).
 # Format: surf-core docs/translations.md. Keys: parkour.<area>.<name>.
+# Menu texts without a colour tag are shown in the parkour accent colour (set in code).
+
+parkour.help.play: 'Starts a parkour'
+parkour.help.list: 'Shows all parkours'
+parkour.help.stats: 'Shows your parkour statistics'
+
+parkour.admin.help.create: 'Creates a parkour'
+parkour.admin.help.reload: 'Reloads the parkours'
+parkour.admin.help.list: 'Shows all parkours with their details'
+
+parkour.admin.list.title: '<info-prefix/><primary><bold><smallcaps>Parkours</smallcaps></bold></primary><spacer> (</spacer><var>{count}</var><spacer>)</spacer>'
+parkour.admin.list.entry: '<info-prefix/><spacer>—</spacer> <key>{identifier}</key><spacer> - </spacer><var>{name}</var><spacer> (</spacer><var>{players}</var><spacer> {players, plural, one {player} other {players}})</spacer>'
+parkour.admin.list.entry-hover: "<key>UUID: </key><var>{uuid}</var>\n<key>World: </key><var>{world}</var>\n<key>Region: </key><var>{region}</var>\n<key>Respawn: </key><var>{respawn}</var>"
+parkour.admin.create.identifier-spaces: '<error-prefix/><error>The identifier must not contain spaces.</error>'
+parkour.admin.create.identifier-taken: '<error-prefix/><error>A parkour with this identifier already exists.</error>'
+parkour.admin.create.world-without-name: '<error-prefix/><error>The world you are in has no name.</error>'
+parkour.admin.create.created: '<success-prefix/><success>The parkour </success><var>{parkour}</var><success> has been created.</success>'
+
+parkour.general.none-found: '<error-prefix/><error>No parkour was found.</error>'
+
+parkour.stats.overview: "\n<primary><bold><smallcaps>Your parkour statistics</smallcaps></bold></primary>\n\n<dark>» </dark><key>Total runs:</key> <var>{runs}</var>\n<dark>» </dark><key>Total jumps:</key> <var>{jumps}</var>\n<dark>» </dark><key>Average jumps:</key> <var>{average}</var><spacer> {average, plural, one {jump} other {jumps}}</spacer>\n\n<dark>» </dark><key>Highest jump count:</key> <var>{highscore}</var><spacer> {highscore, plural, one {jump} other {jumps}}</spacer>"
+parkour.stats.none: '<info-prefix/><info>You have not finished a parkour run yet.</info>'
+
+parkour.list.title: '<primary><bold><smallcaps>Parkour list</smallcaps></bold></primary>'
+parkour.list.entry: '<spacer>—</spacer> <key>{name}</key> <spacer>(</spacer><var>{players}</var><spacer> {players, plural, one {player} other {players}})</spacer>'
+parkour.list.entry-hover: "<spacer>—</spacer> <key>Identifier:</key> <var>{identifier}</var>\n<spacer>—</spacer> <key>World:</key> <var>{world}</var>"
+
+parkour.play.started: '<success-prefix/><success>You started the parkour </success><var>{parkour}</var><success>.</success>'
+parkour.play.already-running: '<error-prefix/><error>You are already in the parkour </error><var>{parkour}</var><error>.</error>'
+parkour.play.already-running-any: '<error-prefix/><error>You are already in a parkour!</error>'
+parkour.play.please-wait: '<error-prefix/><error>Please wait a moment before entering the parkour again.</error>'
+parkour.play.no-free-spot: '<error-prefix/><error>No free spot was found for the parkour right now. Please try again.</error>'
+parkour.play.none-available: '<error-prefix/><error>There are no parkours available right now.</error>'
+parkour.play.unknown-parkour: '<error-prefix/><error>The parkour </error><var>{parkour}</var><error> was not found.</error>'
+
+parkour.run.fell: '<info-prefix/><info>You fell down...</info>'
+parkour.run.new-highscore: '<success-prefix/><success>You set a new highscore with </success><var>{jumps}</var><success> jumps.</success>'
+parkour.run.action-bar: '<dark>»</dark> <key>Jumps:</key> <var>{jumps}</var> <spacer>|</spacer> <key>Time:</key> <var>{time}</var> <dark>«</dark>'
+
+parkour.menu.title-overview: '<bold><smallcaps>Parkour</smallcaps></bold>'
+parkour.menu.title-statistics: '<bold><smallcaps>Parkour statistics</smallcaps></bold>'
+parkour.menu.own-stats: '<primary><bold><smallcaps>Your statistics</smallcaps></bold></primary>'
+parkour.menu.leaderboard: '<primary><bold><smallcaps>Leaderboard</smallcaps></bold></primary>'
+parkour.menu.start: '<primary><bold><smallcaps>Start parkour</smallcaps></bold></primary>'
+parkour.menu.active-players: '<primary><bold><smallcaps>Active players</smallcaps></bold></primary>'
+parkour.menu.close: '<primary><bold><smallcaps>Close</smallcaps></bold></primary>'
+parkour.menu.back: '<primary><bold><smallcaps>Back</smallcaps></bold></primary>'
+parkour.menu.previous-page: 'Previous page'
+parkour.menu.next-page: 'Next page'
+parkour.menu.search: 'Search'
+parkour.menu.sort: 'Sort'
+parkour.menu.unknown-player: '<bold>#Unknown</bold>'
+parkour.menu.current-run-heading: '<bold><smallcaps>Current run</smallcaps></bold>'
+parkour.menu.stats-heading: '<bold><smallcaps>Parkour statistics</smallcaps></bold>'
+parkour.menu.ranking-heading: '<bold><smallcaps>Ranking</smallcaps></bold> <spacer>({sort})</spacer>'
+parkour.menu.sort-heading: '<bold><smallcaps>Sorting</smallcaps></bold>'
+parkour.menu.lore-parkour: '<spacer>-</spacer> Parkour: <var>{parkour}</var>'
+parkour.menu.lore-jumps: '<spacer>-</spacer> Jumps: <var>{jumps}</var>'
+parkour.menu.lore-no-runs: '<spacer>-</spacer> No runs yet'
+parkour.menu.lore-active-players: '<spacer>-</spacer> Active players: <var>{players}</var>'
+parkour.menu.lore-click-to-start: '<spacer>Click to start the parkour.</spacer>'
+parkour.menu.lore-rank: '<spacer>-</spacer> Rank: <var>{rank}</var>'
+parkour.menu.lore-highscore: '<spacer>-</spacer> Highscore: <var>{highscore}</var>'
+parkour.menu.lore-tries: '<spacer>-</spacer> Tries: <var>{tries}</var>'
+parkour.menu.lore-total-jumps: '<spacer>-</spacer> Total jumps: <var>{jumps}</var>'
+parkour.menu.lore-average-time: '<spacer>-</spacer> Average time: <var>{time}</var>'
+
+parkour.sort.highscore: 'Highscore'
+parkour.sort.most-jumps: 'Most total jumps'
+parkour.sort.least-jumps: 'Fewest total jumps'
+parkour.sort.most-tries: 'Most tries'
+parkour.sort.least-tries: 'Fewest tries'
+
+parkour.search.title: 'Search for a player...'
+parkour.search.body: 'Enter the name of a player to search for their statistics.'
+parkour.search.input: 'Search'
+parkour.search.button: 'Search'
+parkour.search.button-hover: 'Click here to start the search.'
+parkour.search.cancel: 'Cancel'
+parkour.search.cancel-hover: 'Click here to cancel the search.'

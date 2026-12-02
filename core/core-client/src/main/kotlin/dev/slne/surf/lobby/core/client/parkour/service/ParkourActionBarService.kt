@@ -27,7 +27,7 @@ object ParkourActionBarService {
                 val audience = ParkourPlatform.audience(generator.associatedPlayer)
                     ?: return@forEach
 
-                audience.sendActionBar(ParkourMessages.actionBar(generator.currentIndex, now - generator.startTime))
+                audience.sendActionBar(ParkourMessages.actionBar(audience, generator.currentIndex, now - generator.startTime))
             }
         }
     }
