@@ -7,6 +7,7 @@ import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.transactions.s
 import dev.slne.surf.lobby.core.common.LOBBY_CONNECTION_NAME
 import dev.slne.surf.lobby.core.common.LobbySerializerModule
 import dev.slne.surf.lobby.microservice.parkour.ParkourMicroserviceModule
+import dev.slne.surf.lobby.microservice.cosmetic.CosmeticMicroserviceModule
 import dev.slne.surf.microservice.api.microservice.Microservice
 import dev.slne.surf.rabbitmq.api.ServerRabbitMQApi
 import java.nio.file.Path
@@ -31,6 +32,7 @@ class LobbyMicroservice : Microservice() {
     /** Every feature hosted here, in bootstrap order. A new feature adds its module object. */
     private val modules: List<LobbyMicroserviceModule> = listOf(
         ParkourMicroserviceModule,
+        CosmeticMicroserviceModule,
     )
 
     override suspend fun onBootstrap(args: List<String>) {

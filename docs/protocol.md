@@ -22,6 +22,8 @@ systems:
 |-------------------------------------------|-----------------------------------------|
 | Redis sync value `surf-event:event-server-state` | written by the event server         |
 | Postgres tables `parkour_runs`, `parkour_textures` | kept from surf-parkour            |
+| Postgres tables `cosmetic*` (`docs/cosmetics-schema.md`) | catalog written by surf-web, player tables read by surf-web |
+| Redis channel `surf-lobby:cosmetic:catalog-changed` | published by surf-web and `/surflobby cosmetic reload` |
 
 ## Conventions
 
@@ -91,3 +93,51 @@ parkour_textures(id bigserial pk, player_uuid uuid unique, player_name varchar(1
 ```
 
 Redis: none. A finished run fires `ParkourRunFinishedEvent` locally (surf-api event bus).
+
+## cosmetic
+
+RPC: `CosmeticRpcService` (`core.common.cosmetic.rpc`), implemented by `CosmeticRpcServiceImpl`
+(`microservice.cosmetic.rpc`), registered by `CosmeticMicroserviceModule`. The microservice never
+caches: catalog rows and prices are read from the database on every call. It checks existence,
+slots, `enabled`/`published` and ownership; it knows no permissions, so FREE **and PREMIUM**
+entries count as owned there and the lobby checks `surf.lobby.cosmetic.use.<id>` and
+`surf.lobby.cosmetic.premium.<id>[.<key>]` before calling. All payloads are `@Serializable` final
+or sealed types; nothing needs registering in `LobbySerializerModule`.
+
+| Method | Returns | Notes |
+|---|---|---|
+| `findCatalog()` | `List<Cosmetic>` | whole catalog incl. inactive entries, ordered by slot, sort order, id; entries violating `CosmeticCatalogValidation` are left out and logged |
+| `findCosmetic(cosmeticId)` | `Cosmetic?` | also inactive entries; `null` if missing or invalid |
+| `findPlayerData(playerUuid)` | `CosmeticPlayerData` | unlocks (base and variant), styles, pet/effect settings, equipped, outfits |
+| `saveEquipped(playerUuid, slot, cosmeticId?)` | `EquipResult` | `null` empties the slot; checks slot, equippable, active, owned |
+| `saveStyle(playerUuid, cosmeticId, variantKey?, color?)` | `StyleResult` | both `null` removes the style; a colour only for tintable entries |
+| `savePetSettings(playerUuid, settings)` | `CosmeticSettingsResult` | PET only; name trimmed, 1 to 16 chars, blank = `null`; baby only if `canBeBaby` |
+| `saveEffectSettings(playerUuid, settings)` | `CosmeticSettingsResult` | effect slots only |
+| `claimPlaytime(playerUuid, playtimeHours)` | `List<CosmeticUnlock>` | grants every **published** PLAYTIME cosmetic/variant with `playtime_hours <= playtimeHours`; returns only new unlocks |
+| `grant(playerUuid, cosmeticId, variantKey?, source)` | `GrantResult` | idempotent (`AlreadyOwned`); FREE/PREMIUM entries are `NotGrantable` |
+| `revoke(playerUuid, cosmeticId, variantKey?)` | `Boolean` | base: also the variant unlocks and the equipped row; variant: resets styles selecting it |
+| `createPurchase(purchaseId, playerUuid, cosmeticId, variantKey?)` | `PurchaseStart` | stores PENDING with the catalog price, checks in `PurchaseRules` |
+| `attachPurchaseTransaction(purchaseId, transactionId)` | `PurchaseUpdateResult` | grants ownership in the same DB transaction; state stays PENDING; idempotent for the same transaction |
+| `completePurchase(purchaseId)` | `PurchaseUpdateResult` | PENDING with a transaction to COMPLETED, lease cleared |
+| `failPurchase(purchaseId)` | `PurchaseUpdateResult` | PENDING to FAILED, removes the unlocks with this `purchase_id`, unequips if the base unlock went |
+| `claimStalePurchases(limit, leaseSeconds)` | `List<CosmeticPurchase>` | PENDING for over 2 min and not leased; `FOR UPDATE SKIP LOCKED`; limit capped at 100, lease 10 to 3600 s |
+| `saveOutfit(playerUuid, position, name, items, maxOutfits)` | `OutfitSaveResult` | `position in 0 until maxOutfits` (3, or 9 with `surf.lobby.cosmetic.outfits.premium`); no EMOTE, one item per slot; ownership not required |
+| `deleteOutfit(playerUuid, position)` | `Boolean` | |
+| `findTrophies(playerUuid)` | `List<OwnedTrophy>` | unlocks of TROPHY cosmetics, oldest first, with `equipped` |
+
+Purchase state machine (`PurchaseTransitions`): `PENDING -attach-> PENDING`,
+`PENDING -complete-> COMPLETED` (needs an attached transaction), `PENDING -fail-> FAILED`;
+COMPLETED and FAILED are final. Every transition is one
+`UPDATE … WHERE purchase_id = ? AND state = 'PENDING' …`; when no row changed the result says why
+(`UnknownPurchase`, `NotPending`, `TransactionMismatch`). Attach additionally answers
+`AlreadyOwned` when the player obtained the entry another way after the purchase was created; the
+lobby then rolls the reservation back and calls `failPurchase`.
+
+Redis:
+
+| Kind | Name | Purpose |
+|------|------|---------|
+| plain pub/sub channel | `surf-lobby:cosmetic:catalog-changed` (`COSMETIC_CATALOG_CHANGED_CHANNEL`) | **external**: surf-web and `/surflobby cosmetic reload` announce catalog changes. Raw Redisson topic with a String codec, no surf-redis envelope. Payload (`CosmeticCatalogChangedMessage`): `{"cosmeticId":"chef_hat"}` reloads that entry with `findCosmetic`; `{}` (or `{"cosmeticId":null}`) reloads everything with `findCatalog`. Unknown keys are ignored; an unparsable payload is treated as `{}`. |
+
+Postgres: schema `LobbySchemas.cosmetics`; every table and constraint is listed in
+`docs/cosmetics-schema.md`.

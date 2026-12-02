@@ -3,6 +3,7 @@ package dev.slne.surf.lobby.api
 import dev.slne.surf.lobby.api.navigator.SurfNavigatorApi
 import dev.slne.surf.lobby.api.visibility.SurfVisibilityApi
 import dev.slne.surf.lobby.api.parkour.SurfParkourApi
+import dev.slne.surf.lobby.api.cosmetic.SurfCosmeticApi
 import java.util.*
 
 /**
@@ -27,4 +28,7 @@ object SurfLobbyApi {
 
     /** The parkours of the lobby: runs, stats and the parkour menu (lobby servers only). */
     val parkour: SurfParkourApi get() = SurfParkourApi.INSTANCE
+
+    /** Cosmetics and trophies (lobby servers only). */
+    val cosmetics: SurfCosmeticApi get() = SurfCosmeticApi.INSTANCE
 }
