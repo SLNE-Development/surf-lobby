@@ -2,10 +2,10 @@ package dev.slne.surf.lobby.minestom.lobby.visibility
 
 import dev.slne.surf.api.minestom.permission.hasPermission
 import dev.slne.surf.api.minestom.visibility.PlayerVisibility
-import dev.slne.surf.core.api.friends.SurfFriendsApi
 import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendVisibilityChanged
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
+import dev.slne.surf.lobby.core.client.lobby.visibility.LobbyFriends
 import dev.slne.surf.lobby.core.client.lobby.visibility.PlayerVisibilityStates
 import dev.slne.surf.lobby.core.client.lobby.visibility.next
 import dev.slne.surf.lobby.core.client.lobby.visibility.shows
@@ -49,7 +49,7 @@ object VisibilityService {
         PlayerVisibility.updateViewerRule(player) { entity ->
             entity !is Player || PlayerVisibilityStates.get(player.uuid).shows(
                 isTeamMember = { entity.hasPermission(LobbyPermissions.PLAYER_VISIBILITY_TEAM) },
-                isFriend = { entity.uuid in SurfFriendsApi.onlineFriendUuids(player.uuid) },
+                isFriend = { LobbyFriends.isOnlineFriend(player.uuid, entity.uuid) },
             )
         }
     }

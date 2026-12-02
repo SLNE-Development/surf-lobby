@@ -19,6 +19,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.menu.VariantState
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.purchase.CosmeticPurchaseService
 import dev.slne.surf.lobby.core.client.cosmetic.service.PlaytimeClaims
+import dev.slne.surf.lobby.core.client.feature.CoreFeature
 import kotlinx.coroutines.launch
 import net.minestom.server.entity.Player
 import net.minestom.server.item.ItemStack
@@ -205,7 +206,9 @@ internal object PlaytimeHours {
         minestomScope.launch {
             try {
                 val hours = try {
-                    PlaytimeClaims.hours(SurfPlaytimeApi.getTotalPlaytime(uuid))
+                    // Unknown (no progress bars) while surf-core's playtime feature is off here.
+                    if (!CoreFeature.PLAYTIME.isEnabled) null
+                    else PlaytimeClaims.hours(SurfPlaytimeApi.getTotalPlaytime(uuid))
                 } catch (e: Exception) {
                     log.atFine().withCause(e).log("Failed to read the playtime of %s", uuid)
                     entry?.hours

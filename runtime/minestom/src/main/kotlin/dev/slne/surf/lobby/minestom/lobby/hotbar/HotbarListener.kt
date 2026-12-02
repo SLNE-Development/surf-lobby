@@ -4,6 +4,8 @@ import dev.slne.surf.api.minestom.event.EventRegistrar
 import dev.slne.surf.api.minestom.extension.addListener
 import dev.slne.surf.core.api.settings.SurfSettingsApi
 import dev.slne.surf.core.api.settings.setting.SettingKeys
+import dev.slne.surf.lobby.core.client.feature.CoreFeature
+import dev.slne.surf.lobby.core.client.feature.withCoreFeature
 import dev.slne.surf.lobby.minestom.lobby.movement.ElytraBoostHandler
 import net.minestom.server.entity.GameMode
 import net.minestom.server.entity.Player
@@ -65,7 +67,10 @@ object HotbarListener : EventRegistrar {
 
         node.addListener<PlayerChangeHeldSlotEvent> { event ->
             val player = event.player
-            if (!SurfSettingsApi.getSettingValue(player.uuid, SettingKeys.LOBBY_SCROLL_SOUND)) return@addListener
+            val scrollSound = withCoreFeature(CoreFeature.SETTINGS, fallback = { SettingKeys.LOBBY_SCROLL_SOUND.defaultValue }) {
+                SurfSettingsApi.getSettingValue(player.uuid, SettingKeys.LOBBY_SCROLL_SOUND)
+            }
+            if (!scrollSound) return@addListener
 
             val item = HotbarItems.bySlot[event.newSlot.toInt()] ?: return@addListener
             if (!item.isAvailableTo(player)) return@addListener

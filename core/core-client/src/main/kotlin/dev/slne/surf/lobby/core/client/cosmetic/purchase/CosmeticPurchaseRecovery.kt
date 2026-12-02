@@ -5,6 +5,7 @@ import dev.slne.surf.core.api.transaction.Transaction
 import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.rpc.cosmeticRpcService
+import dev.slne.surf.lobby.core.client.feature.CoreFeature
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.CosmeticPurchase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -51,8 +52,13 @@ object CosmeticPurchaseRecovery {
         job = null
     }
 
-    /** One recovery pass; returns how many purchases were completed or failed. */
+    /**
+     * One recovery pass; returns how many purchases were completed or failed. Skipped while the
+     * `transaction` feature of surf-core is off here, so this server does not lease purchases it
+     * cannot look up (a lobby with transactions settles them).
+     */
     suspend fun runOnce(): Int {
+        if (!CoreFeature.TRANSACTION.isEnabled) return 0
         val purchases = cosmeticRpcService.claimStalePurchases(BATCH_SIZE, LEASE_SECONDS)
         var settled = 0
         for (purchase in purchases) {

@@ -5,6 +5,7 @@ import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.core.api.SurfCoreApi
 import dev.slne.surf.core.api.queue.SurfQueueApi
 import dev.slne.surf.core.api.server.SurfServer
+import dev.slne.surf.lobby.core.client.feature.CoreFeature
 import dev.slne.surf.lobby.core.client.lobby.config.lobbyConfig
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
 import dev.slne.surf.lobby.core.client.lobby.platform.LobbyPlatform
@@ -15,7 +16,8 @@ private val log = logger()
 
 /**
  * Sends players from the lobby to the event and survival server: through the surf-core queue,
- * or directly with `surf.lobby.queue.bypass`.
+ * or directly with `surf.lobby.queue.bypass` (and when the `queue` feature of surf-core is off on
+ * this server).
  */
 object LobbyQueue {
     fun queueToEventServer(playerUuid: UUID) {
@@ -47,8 +49,10 @@ object LobbyQueue {
 
         LobbyPlatform.launch {
             try {
-                if (LobbyPlatform.hasPermission(playerUuid, LobbyPermissions.QUEUE_BYPASS)) {
-                    sendDirectly(playerUuid, server, serverLabel, includeVelocityMessage)
+                if (!CoreFeature.QUEUE.isEnabled) {
+                    sendDirectly(playerUuid, server, serverLabel, includeVelocityMessage, bypassed = false)
+                } else if (LobbyPlatform.hasPermission(playerUuid, LobbyPermissions.QUEUE_BYPASS)) {
+                    sendDirectly(playerUuid, server, serverLabel, includeVelocityMessage, bypassed = true)
                 } else {
                     enqueue(playerUuid, server, serverLabel)
                 }
@@ -69,10 +73,15 @@ object LobbyQueue {
         server: SurfServer,
         serverLabel: String,
         includeVelocityMessage: Boolean,
+        bypassed: Boolean,
     ) {
         LobbyPlatform.audience(playerUuid)?.sendText {
             appendInfoPrefix()
-            info("Du hast die Warteschlange umgangen und wirst nun mit dem $serverLabel verbunden...")
+            if (bypassed) {
+                info("Du hast die Warteschlange umgangen und wirst nun mit dem $serverLabel verbunden...")
+            } else {
+                info("Du wirst nun mit dem $serverLabel verbunden...")
+            }
         }
 
         val surfPlayer = SurfCoreApi.player(playerUuid).takeIf { it.isOnline }

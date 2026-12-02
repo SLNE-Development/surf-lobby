@@ -15,6 +15,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.rpc.cosmeticRpcService
 import dev.slne.surf.lobby.core.client.currency.Funken
+import dev.slne.surf.lobby.core.client.feature.CoreFeature
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.PurchaseStart
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.toRejectedPurchaseResult
 import kotlinx.coroutines.CancellationException
@@ -43,8 +44,14 @@ object CosmeticPurchaseService {
     const val DATA_VARIANT = "variant"
     const val DATA_PURCHASE = "purchase"
 
-    /** The Funken currency, or `null` if surf-transaction does not know it. */
-    fun currency(): Currency? = Currency.byName(Funken.CURRENCY_NAME)
+    /**
+     * The Funken currency, or `null` if surf-core does not know it or its `transaction` feature is
+     * off on this server (every Funken operation then reports [PurchaseResult.CurrencyUnavailable]).
+     */
+    fun currency(): Currency? {
+        if (!CoreFeature.TRANSACTION.isEnabled) return null
+        return Currency.byName(Funken.CURRENCY_NAME)
+    }
 
     /** The player's Funken balance (also while the currency is disabled), or `null` if the currency is unknown. */
     suspend fun balance(playerUuid: UUID): Long? {

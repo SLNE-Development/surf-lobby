@@ -91,4 +91,9 @@ object LobbyMessages {
         appendErrorPrefix()
         error("Die Garderobe ist gerade nicht verfügbar.")
     }
+
+    fun Audience.sendProfileUnavailable() = sendText {
+        appendErrorPrefix()
+        error("Das Profil ist auf diesem Server gerade nicht verfügbar.")
+    }
 }

@@ -109,7 +109,7 @@ object CosmeticMessages {
             error(".")
         }
 
-        PurchaseResult.CurrencyUnavailable -> error("Mit Funken kann gerade nicht bezahlt werden. Bitte versuche es später erneut.")
+        PurchaseResult.CurrencyUnavailable -> error("Funken sind auf diesem Server gerade nicht verfügbar. Bitte versuche es später erneut.")
         is PurchaseResult.Failed -> error("Der Kauf von $name ist fehlgeschlagen. Dir wurde nichts abgebucht.")
     }
 

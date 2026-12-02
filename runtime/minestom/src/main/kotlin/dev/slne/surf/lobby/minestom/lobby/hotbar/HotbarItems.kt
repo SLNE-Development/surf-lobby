@@ -5,10 +5,13 @@ import dev.slne.surf.api.minestom.builder.buildItem
 import dev.slne.surf.api.minestom.inventory.framework.open
 import dev.slne.surf.core.api.profile.SurfProfileApi
 import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
+import dev.slne.surf.lobby.core.client.feature.CoreFeature
+import dev.slne.surf.lobby.core.client.feature.withCoreFeature
 import dev.slne.surf.lobby.core.client.lobby.hook.LobbyHooks
 import dev.slne.surf.lobby.core.client.lobby.hotbar.HotbarSlots
 import dev.slne.surf.lobby.core.client.lobby.hotbar.LobbyItemContents
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendParkourUnavailable
+import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendProfileUnavailable
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendPushbackChanged
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendWardrobeUnavailable
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
@@ -168,7 +171,7 @@ object WardrobeHotbarItem : HotbarItem(HotbarSlots.WARDROBE, "wardrobe") {
     }
 }
 
-/** Opens the surf-core profile menu; shows the player's own head. */
+/** Opens surf-core's profile menu (if its `profile` feature runs here); shows the player's own head. */
 object ProfileHotbarItem : HotbarItem(HotbarSlots.PROFILE, "profile") {
     override fun buildFor(player: Player) = buildItem(Material.PLAYER_HEAD) {
         player.skin?.let { builder.set(DataComponents.PROFILE, ResolvableProfile(it)) }
@@ -177,7 +180,9 @@ object ProfileHotbarItem : HotbarItem(HotbarSlots.PROFILE, "profile") {
     }
 
     override fun onInteract(player: Player) {
-        SurfProfileApi.openOwnProfileMenu(player.uuid)
+        withCoreFeature(CoreFeature.PROFILE, fallback = { player.sendProfileUnavailable() }) {
+            SurfProfileApi.openOwnProfileMenu(player.uuid)
+        }
     }
 }
 

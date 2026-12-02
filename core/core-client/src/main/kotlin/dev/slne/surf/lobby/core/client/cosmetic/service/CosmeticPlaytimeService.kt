@@ -11,6 +11,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.player.UnlockLookup
 import dev.slne.surf.lobby.core.client.cosmetic.rpc.cosmeticRpcService
+import dev.slne.surf.lobby.core.client.feature.CoreFeature
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
@@ -62,6 +63,8 @@ object CosmeticPlaytimeService {
      */
     suspend fun claim(playerUuid: UUID, notify: Boolean = true): List<CosmeticUnlock> {
         lastClaim[playerUuid] = System.currentTimeMillis()
+        // Without surf-core's playtime feature on this server nothing can be claimed here.
+        if (!CoreFeature.PLAYTIME.isEnabled) return emptyList()
         val hours = PlaytimeClaims.hours(SurfPlaytimeApi.getTotalPlaytime(playerUuid))
         if (hours <= 0) return emptyList()
 
