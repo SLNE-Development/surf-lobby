@@ -1,10 +1,10 @@
 package dev.slne.surf.lobby.core.client.command
 
-import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.CommonComponents
 import dev.slne.surf.api.core.messages.adventure.buildText
+import dev.slne.surf.lobby.core.client.i18n.translate
+import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.TextDecoration
 
 /**
  * The root permission of the admin command (`/surflobby`) and the scheme of the permissions of
@@ -20,7 +20,8 @@ object AdminPermissions {
 
 /**
  * What the help of the admin command shows about one action of a feature: `/<root> <feature>
- * <name> <arguments>` and its [description]. Only senders holding [permission] see it.
+ * <name> <arguments>` and its [description] (a translation key, see [HelpEntry]). Only senders
+ * holding [permission] see it.
  */
 data class AdminActionHelp(
     val name: String,
@@ -38,16 +39,17 @@ data class AdminActionHelp(
 object AdminCommandHelp {
 
     /**
-     * The overview `/<root>` shows: every feature the sender may administrate with the actions they
-     * may run in it.
+     * The overview `/<root>` shows [receiver]: every feature they may administrate with the actions
+     * they may run in it.
      */
     fun overview(
+        receiver: Audience,
         root: String,
         features: Map<String, List<AdminActionHelp>>,
         hasPermission: (String) -> Boolean,
     ): Component = buildText {
         appendInfoPrefix()
-        primary("Administration".toSmallCaps(), TextDecoration.BOLD)
+        append(receiver.translate("lobby.admin.title"))
 
         val visible = features.mapValues { (_, actions) -> actions.filter { hasPermission(it.permission) } }
             .filterValues { it.isNotEmpty() }
@@ -55,7 +57,7 @@ object AdminCommandHelp {
         if (visible.isEmpty()) {
             appendNewline()
             appendInfoPrefix()
-            info(CommandMessages.NOTHING_AVAILABLE)
+            append(receiver.translate(CommandMessages.NOTHING_AVAILABLE))
             return@buildText
         }
 
@@ -66,7 +68,7 @@ object AdminCommandHelp {
             appendSpace()
             append {
                 variableKey("/$root $feature")
-                hoverEvent(buildText { info("Klicke, um die Aktionen anzuzeigen.") })
+                hoverEvent(receiver.translate("lobby.admin.click-to-show"))
                 clickRunsCommand("/$root $feature")
             }
             spacer(" - ")
@@ -75,14 +77,16 @@ object AdminCommandHelp {
     }
 
     /**
-     * The help `/<root> <feature>` shows: every action of [feature] the sender may run.
+     * The help `/<root> <feature>` shows [receiver]: every action of [feature] they may run.
      */
     fun feature(
+        receiver: Audience,
         root: String,
         feature: String,
         actions: List<AdminActionHelp>,
         hasPermission: (String) -> Boolean,
     ): Component = CommandHelp.renderHelp(
+        receiver,
         "/$root $feature",
         actions.filter { hasPermission(it.permission) }
             .map { HelpEntry(it.usage(root, feature), it.description, it.permission) }

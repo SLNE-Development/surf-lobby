@@ -36,7 +36,7 @@ fun trophiesCommand() = commandAPICommand("trophies") {
     targetArgument("spieler", optional = true)
 
     playerExecutorSuspend { player, args ->
-        val target = args.target("spieler") ?: CommandTarget(player.uuid, player.username)
+        val target = args.target(player, "spieler") ?: CommandTarget(player.uuid, player.username)
         minestomScope.launch { CosmeticMenus.openTrophies(player, target.uuid, target.name) }
     }
 }
@@ -80,7 +80,7 @@ fun cosmeticAdminActions() = listOf(
         variantKeyArgument("variante", "cosmetic")
 
         anyExecutorSuspend { sender, args ->
-            val target = args.target("spieler") ?: return@anyExecutorSuspend
+            val target = args.target(sender, "spieler") ?: return@anyExecutorSuspend
             val cosmeticId = args.get<String>("cosmetic")
             val variantKey = args.getOptional<String>("variante")
             val result = CosmeticGrantService.grant(target.uuid, cosmeticId, variantKey)
@@ -99,7 +99,7 @@ fun cosmeticAdminActions() = listOf(
         variantKeyArgument("variante", "cosmetic")
 
         anyExecutorSuspend { sender, args ->
-            val target = args.target("spieler") ?: return@anyExecutorSuspend
+            val target = args.target(sender, "spieler") ?: return@anyExecutorSuspend
             val cosmeticId = args.get<String>("cosmetic")
             val variantKey = args.getOptional<String>("variante")
             val removed = CosmeticGrantService.revoke(target.uuid, cosmeticId, variantKey)
@@ -140,7 +140,7 @@ fun trophyAdminActions() = listOf(
         cosmeticIdArgument("trophy", CosmeticSlot.TROPHY)
 
         anyExecutorSuspend { sender, args ->
-            val target = args.target("spieler") ?: return@anyExecutorSuspend
+            val target = args.target(sender, "spieler") ?: return@anyExecutorSuspend
             val trophyId = args.get<String>("trophy")
             if (!checkTrophy(trophyId, sender::sendMessage)) return@anyExecutorSuspend
 
@@ -159,7 +159,7 @@ fun trophyAdminActions() = listOf(
         cosmeticIdArgument("trophy", CosmeticSlot.TROPHY)
 
         anyExecutorSuspend { sender, args ->
-            val target = args.target("spieler") ?: return@anyExecutorSuspend
+            val target = args.target(sender, "spieler") ?: return@anyExecutorSuspend
             val trophyId = args.get<String>("trophy")
             if (!checkTrophy(trophyId, sender::sendMessage)) return@anyExecutorSuspend
 

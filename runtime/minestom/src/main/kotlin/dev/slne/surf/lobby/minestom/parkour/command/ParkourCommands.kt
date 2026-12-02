@@ -131,9 +131,9 @@ fun parkourAdminActions() = listOf(
     MinestomAdminAction("reload", ParkourPermissions.ADMIN_RELOAD, "Lädt die Parkours neu") {
         anyExecutor { sender, _ ->
             val message = try {
-                CommandMessages.configReloaded("parkour", measureTimeMillis { ParkourService.reload() })
+                CommandMessages.configReloaded(sender, "parkour", measureTimeMillis { ParkourService.reload() })
             } catch (e: Exception) {
-                CommandMessages.configReloadFailed("parkour", e.message)
+                CommandMessages.configReloadFailed(sender, "parkour", e.message)
             }
 
             sender.sendMessage(message)

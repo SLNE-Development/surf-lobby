@@ -27,7 +27,7 @@ fun lobbyAdminActions() = listOf(
     MinestomAdminAction("reload", LobbyPermissions.ADMIN_RELOAD, "Lädt die Lobby-Konfiguration neu") {
         anyExecutor { sender, _ ->
             val millis = measureTimeMillis { LobbyConfigManager.reload() }
-            sender.sendMessage(CommandMessages.configReloaded("lobby", millis))
+            sender.sendMessage(CommandMessages.configReloaded(sender, "lobby", millis))
         }
     },
 )

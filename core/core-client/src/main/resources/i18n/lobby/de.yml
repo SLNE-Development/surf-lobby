@@ -1,0 +1,6 @@
+# Texts of the lobby (hotbar, navigator, visibility, NPCs, queue) and of the shared command help.
+# Format: surf-core docs/translations.md. Keys: lobby.<area>.<name>.
+lobby.help.nothing-available: '<info>Hier gibt es für dich nichts zu tun.</info>'
+lobby.help.click-to-insert: '<info>Klicke, um den Befehl einzufügen.</info>'
+lobby.admin.title: '<primary><bold><smallcaps>Administration</smallcaps></bold></primary>'
+lobby.admin.click-to-show: '<info>Klicke, um die Aktionen anzuzeigen.</info>'

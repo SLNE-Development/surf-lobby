@@ -11,7 +11,7 @@ import java.util.*
  * sold at [PER_EURO] Funken per euro. Prices in the cosmetic catalog are whole Funken.
  */
 object Funken {
-    /** Name of the surf-core transaction currency (`Currency.byName(CURRENCY_NAME)`). */
+    /** Name of the surf-core transaction currency (`SurfTransactionApi.findCurrency(CURRENCY_NAME)`). */
     const val CURRENCY_NAME = "funken"
 
     /** How many Funken one euro buys. */

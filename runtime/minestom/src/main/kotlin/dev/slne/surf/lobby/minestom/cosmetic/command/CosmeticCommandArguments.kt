@@ -13,6 +13,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
 import dev.slne.surf.lobby.minestom.command.failCommand
 import kotlinx.coroutines.Deferred
 import java.util.*
+import net.kyori.adventure.audience.Audience
 
 /** A player addressed by name in a command, possibly offline. */
 data class CommandTarget(val uuid: UUID, val name: String)
@@ -27,11 +28,11 @@ fun CommandAPICommand.targetArgument(nodeName: String, optional: Boolean = false
 
 /**
  * The player given in the [targetArgument] [nodeName], `null` if that optional argument is
- * missing. Fails the command with [CommandMessages.PLAYER_NOT_FOUND] for an unknown name.
+ * missing. Fails the command for [sender] with [CommandMessages.PLAYER_NOT_FOUND] for an unknown name.
  */
-suspend fun CommandArguments.target(nodeName: String): CommandTarget? {
+suspend fun CommandArguments.target(sender: Audience, nodeName: String): CommandTarget? {
     val player = getOptional<Deferred<SurfPlayer?>>(nodeName)?.await()
-        ?: if (getRaw(nodeName) == null) return null else failCommand(CommandMessages.PLAYER_NOT_FOUND)
+        ?: if (getRaw(nodeName) == null) return null else failCommand(sender, CommandMessages.PLAYER_NOT_FOUND)
     val name = player.name ?: player.lastKnownName() ?: getRaw(nodeName) ?: player.uuid.toString()
     return CommandTarget(player.uuid, name)
 }

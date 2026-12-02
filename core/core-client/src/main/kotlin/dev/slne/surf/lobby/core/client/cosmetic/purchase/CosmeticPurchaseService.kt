@@ -1,9 +1,10 @@
 package dev.slne.surf.lobby.core.client.cosmetic.purchase
 
 import dev.slne.surf.api.core.util.logger
+import dev.slne.surf.core.api.transaction.SurfTransactionApi
 import dev.slne.surf.core.api.transaction.currency.Currency
 import dev.slne.surf.core.api.transaction.data.TransactionData
-import dev.slne.surf.core.api.transaction.user.TransactionUser
+import dev.slne.surf.core.api.SurfCoreApi
 import dev.slne.surf.lobby.api.cosmetic.event.CosmeticUnlockEvent
 import dev.slne.surf.lobby.api.cosmetic.model.UnlockSource
 import dev.slne.surf.lobby.api.cosmetic.result.PurchaseResult
@@ -52,13 +53,13 @@ object CosmeticPurchaseService {
      */
     fun currency(): Currency? {
         if (!CoreFeature.TRANSACTION.isEnabled) return null
-        return Currency.byName(Funken.CURRENCY_NAME)
+        return SurfTransactionApi.findCurrency(Funken.CURRENCY_NAME)
     }
 
     /** The player's Funken balance (also while the currency is disabled), or `null` if the currency is unknown. */
     suspend fun balance(playerUuid: UUID): Long? {
         val currency = currency() ?: return null
-        return TransactionUser.byUuid(playerUuid).balance(currency, ignoreDisabled = true).toFunken()
+        return SurfCoreApi.player(playerUuid).balance(currency, ignoreDisabled = true).toFunken()
     }
 
     /**
@@ -67,7 +68,7 @@ object CosmeticPurchaseService {
      */
     fun cachedBalance(playerUuid: UUID): Long? {
         val currency = currency() ?: return null
-        return TransactionUser.byUuid(playerUuid).cachedBalance(currency, ignoreDisabled = true)?.toFunken()
+        return SurfCoreApi.player(playerUuid).cachedBalance(currency, ignoreDisabled = true)?.toFunken()
     }
 
     private fun BigDecimal.toFunken(): Long = setScale(0, java.math.RoundingMode.DOWN).toLong()
@@ -101,7 +102,7 @@ object CosmeticPurchaseService {
             // The transaction this flow attached; failPurchase only fails the purchase if it still is.
             var attachedTransactionId: UUID? = null
             val outcome = try {
-                val execution = TransactionUser.byUuid(playerUuid).withPendingWithdrawalDecision(
+                val execution = SurfCoreApi.player(playerUuid).withPendingWithdrawalDecision(
                     amount = Funken.toAmount(purchase.price),
                     currency = currency,
                     additionalData = transactionData(cosmeticId, variantKey, purchaseId),

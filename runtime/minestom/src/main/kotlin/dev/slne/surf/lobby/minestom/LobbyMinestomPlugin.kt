@@ -4,6 +4,7 @@ import dev.slne.surf.api.minestom.extension.InstanceManager
 import dev.slne.surf.api.minestom.extension.addListener
 import dev.slne.surf.api.minestom.plugin.SurfMinestomPlugin
 import dev.slne.surf.lobby.core.client.LobbyClient
+import dev.slne.surf.lobby.core.client.i18n.LobbyTranslations
 import dev.slne.surf.lobby.minestom.command.MinestomAdminCommand
 import dev.slne.surf.lobby.minestom.cosmetic.CosmeticMinestomFeature
 import dev.slne.surf.lobby.minestom.cosmetic.TrophyMinestomFeature
@@ -52,6 +53,9 @@ object LobbyMinestomPlugin : SurfMinestomPlugin() {
         }
 
     override suspend fun onLoad() {
+        // The player texts (i18n/lobby, i18n/parkour, i18n/cosmetic) before anything can send one.
+        LobbyTranslations.register(javaClass.classLoader)
+
         // One shared RabbitMQ/Redis connection for every feature, see LobbyClient.
         LobbyClient.load(dataDirectory)
         LobbyClient.connectRabbit()

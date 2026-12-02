@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.core.client.parkour.message
 
+import dev.slne.surf.lobby.core.client.i18n.translate
 import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.CommonComponents
 import dev.slne.surf.api.core.messages.adventure.buildText
@@ -250,10 +251,7 @@ object ParkourMessages {
             ParkourStartResult.StillResetting -> pleaseWait()
             ParkourStartResult.NoFreeSpot -> noFreeSpot()
             ParkourStartResult.UnknownParkour -> noParkourFound()
-            ParkourStartResult.PlayerNotOnline -> buildText {
-                appendErrorPrefix()
-                error(CommandMessages.PLAYER_NOT_ONLINE)
-            }
+            ParkourStartResult.PlayerNotOnline -> audience.translate(CommandMessages.PLAYER_NOT_ONLINE)
         }
 
         message?.let(audience::sendMessage)

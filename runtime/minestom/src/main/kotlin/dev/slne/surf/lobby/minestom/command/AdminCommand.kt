@@ -12,6 +12,7 @@ import dev.slne.surf.lobby.minestom.MinestomLobbyFeature
 
 /**
  * One action of a feature below `/surflobby <feature>`: `/surflobby <feature> <name> <arguments>`.
+ * [description] is the translation key of a plain text (`<feature>.admin.help.<name>`).
  *
  * [configure] adds the arguments and executors to the action's subcommand; the subcommand already
  * requires [permission].
@@ -41,7 +42,7 @@ object MinestomAdminCommand {
             withPermission(AdminPermissions.ADMIN)
 
             anyExecutor { sender, _ ->
-                sender.sendMessage(AdminCommandHelp.overview(NAME, help) { sender.hasPermission(it) })
+                sender.sendMessage(AdminCommandHelp.overview(sender, NAME, help) { sender.hasPermission(it) })
             }
 
             for ((feature, actions) in subtrees) {
@@ -50,7 +51,7 @@ object MinestomAdminCommand {
 
                     anyExecutor { sender, _ ->
                         sender.sendMessage(
-                            AdminCommandHelp.feature(NAME, feature, help.getValue(feature)) { sender.hasPermission(it) }
+                            AdminCommandHelp.feature(sender, NAME, feature, help.getValue(feature)) { sender.hasPermission(it) }
                         )
                     }
 
