@@ -170,10 +170,7 @@ object CosmeticRpcServiceImpl : CosmeticRpcService {
             createdAt = now,
             updatedAt = now,
         )
-        if (!CosmeticPurchaseRepository.createPurchase(purchase)) {
-            return PurchaseStart.DuplicatePurchaseId(purchaseId, cosmeticId, variantKey)
-        }
-        return PurchaseStart.Started(purchase)
+        return CosmeticPurchaseRepository.createPurchase(purchase)
     }
 
     override suspend fun attachPurchaseTransaction(purchaseId: UUID, transactionId: UUID): PurchaseUpdateResult =

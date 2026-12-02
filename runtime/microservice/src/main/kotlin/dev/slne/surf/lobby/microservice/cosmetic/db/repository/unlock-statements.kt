@@ -1,18 +1,22 @@
 package dev.slne.surf.lobby.microservice.cosmetic.db.repository
 
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.ResultRow
+import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.TextColumnType
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.and
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.eq
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.deleteWhere
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.insertIgnore
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.selectAll
+import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.transactions.TransactionManager
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticUnlock
 import dev.slne.surf.lobby.api.cosmetic.model.UnlockSource
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticEquippedTable
+import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticPurchaseSql
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticUnlockTable
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticVariantUnlockTable
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -22,6 +26,19 @@ import java.util.*
  * Unlock statements shared by several repositories. None of them opens a transaction: they must
  * be called inside the caller's suspendTransaction so they become part of it.
  */
+
+/**
+ * Takes the per-player advisory lock ([CosmeticPurchaseSql.PLAYER_LOCK]) for the rest of the
+ * current transaction. Every path that reads and then writes the player's unlocks takes it first,
+ * so two such paths for the same player (two purchases, a purchase and a grant) run one after the
+ * other instead of both acting on a snapshot without the other's unlock.
+ */
+internal suspend fun lockPlayerUnlocks(playerUuid: UUID) {
+    // Collected, so the statement really runs (R2DBC executes lazily).
+    TransactionManager.current()
+        .exec(CosmeticPurchaseSql.PLAYER_LOCK, listOf(TextColumnType() to playerUuid.toString())) { 1 }
+        ?.toList()
+}
 
 internal fun nowUtc(): OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC)
 

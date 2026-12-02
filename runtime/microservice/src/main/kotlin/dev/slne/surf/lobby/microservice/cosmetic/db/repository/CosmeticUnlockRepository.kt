@@ -36,6 +36,7 @@ object CosmeticUnlockRepository {
         variantKey: String?,
         source: UnlockSource,
     ): Pair<CosmeticUnlock, Boolean> = suspendTransaction {
+        lockPlayerUnlocks(playerUuid)
         insertUnlockIfMissing(playerUuid, cosmeticId, variantKey, source, purchaseId = null)
     }
 
@@ -45,6 +46,7 @@ object CosmeticUnlockRepository {
      * Returns whether the requested unlock existed.
      */
     suspend fun revoke(playerUuid: UUID, cosmeticId: String, variantKey: String?): Boolean = suspendTransaction {
+        lockPlayerUnlocks(playerUuid)
         if (variantKey == null) {
             CosmeticVariantUnlockTable.deleteWhere {
                 (CosmeticVariantUnlockTable.playerUuid eq playerUuid) and (CosmeticVariantUnlockTable.cosmeticId eq cosmeticId)
@@ -76,6 +78,7 @@ object CosmeticUnlockRepository {
      * the player does not own yet. Returns the new unlocks.
      */
     suspend fun claimPlaytime(playerUuid: UUID, playtimeHours: Int): List<CosmeticUnlock> = suspendTransaction {
+        lockPlayerUnlocks(playerUuid)
         val cosmeticIds = CosmeticTable.select(CosmeticTable.id)
             .where {
                 (CosmeticTable.unlockType eq UnlockType.PLAYTIME) and

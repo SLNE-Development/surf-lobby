@@ -117,8 +117,8 @@ or sealed types; nothing needs registering in `LobbySerializerModule`.
 | `claimPlaytime(playerUuid, playtimeHours)` | `List<CosmeticUnlock>` | grants every **published** PLAYTIME cosmetic/variant with `playtime_hours <= playtimeHours`; returns only new unlocks |
 | `grant(playerUuid, cosmeticId, variantKey?, source)` | `GrantResult` | idempotent (`AlreadyOwned`); FREE/PREMIUM entries are `NotGrantable` |
 | `revoke(playerUuid, cosmeticId, variantKey?)` | `Boolean` | base: also the variant unlocks and the equipped row; variant: resets styles selecting it |
-| `createPurchase(purchaseId, playerUuid, cosmeticId, variantKey?)` | `PurchaseStart` | stores PENDING with the catalog price, checks in `PurchaseRules` |
-| `attachPurchaseTransaction(purchaseId, transactionId)` | `PurchaseUpdateResult` | grants ownership in the same DB transaction; state stays PENDING; idempotent for the same transaction |
+| `createPurchase(purchaseId, playerUuid, cosmeticId, variantKey?)` | `PurchaseStart` | stores PENDING with the catalog price, checks in `PurchaseRules`; the insert is `ON CONFLICT DO NOTHING` against the partial unique index `cosmetic_purchase_pending_uq`, so of two concurrent purchases of the same entry the second answers `AlreadyPending` |
+| `attachPurchaseTransaction(purchaseId, transactionId)` | `PurchaseUpdateResult` | locks the purchase row and the player (advisory lock), inserts the unlock, then stores the transaction, all in one DB transaction; `AlreadyOwned` (nothing changed) unless the unlock now belongs to this purchase; state stays PENDING; idempotent for the same transaction |
 | `completePurchase(purchaseId)` | `PurchaseUpdateResult` | PENDING with a transaction to COMPLETED, lease cleared |
 | `failPurchase(purchaseId)` | `PurchaseUpdateResult` | PENDING to FAILED, removes the unlocks with this `purchase_id`, unequips if the base unlock went |
 | `claimStalePurchases(limit, leaseSeconds)` | `List<CosmeticPurchase>` | PENDING for over 2 min and not leased; `FOR UPDATE SKIP LOCKED`; limit capped at 100, lease 10 to 3600 s |
@@ -173,7 +173,8 @@ Client lazy `cosmeticRpcService` (`core.client.cosmetic.rpc`). Everything is dri
   Opening the wardrobe repeats the re-check and the claim (claim at most once a minute).
 - **Purchases** (`CosmeticPurchaseService`, surf-core transaction API `dev.slne.surf.core.api.transaction`;
   with the `transaction` feature off on the server the currency counts as unavailable):
-  `createPurchase` → `TransactionUser.withPendingWithdrawalDecision`
+  at most one purchase per player runs on a server at a time (a second one answers
+  `AlreadyPending` at once); `createPurchase` → `TransactionUser.withPendingWithdrawalDecision`
   on currency `funken` with additional data `cosmetic`, `variant` (variants only) and `purchase`
   (purchase id); inside it `attachPurchaseTransaction` (Commit only on `Updated`) → `completePurchase`
   on `Completed`, `failPurchase` on `ReservationFailed` / `RolledBack` / a thrown block; commit or

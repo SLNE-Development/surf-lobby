@@ -337,6 +337,24 @@ the microservice.
 - `cosmetic_purchase_price_positive`: `"price" > 0`
 - index `cosmetic_purchase_state_created_idx (state, created_at)`
 - index `cosmetic_purchase_player_idx (player_uuid)`
+- **partial unique index** `cosmetic_purchase_pending_uq`, not part of the table metadata but
+  created by an idempotent migration on every start (`CosmeticPurchaseSql.pendingIndex`, skipped
+  with an error while the table holds duplicate PENDING rows):
+
+  ```sql
+  CREATE UNIQUE INDEX IF NOT EXISTS cosmetic_purchase_pending_uq ON "surf-lobby".cosmetic_purchase
+    (player_uuid, cosmetic_id, coalesce(variant_key, '')) WHERE state = 'PENDING'
+  ```
+
+  At most one PENDING purchase per player, cosmetic and variant. `createPurchase` inserts with
+  `ON CONFLICT DO NOTHING` and answers `AlreadyPending` when it loses against this index. surf-web
+  mirrors it in its Drizzle schema (a unique expression index with a `where` clause).
 
 Every state change is `UPDATE … WHERE purchase_id = ? AND state = 'PENDING' …`; COMPLETED and
 FAILED rows never change again.
+
+Every statement sequence that writes a player's unlocks (attach, complete, fail, grant, revoke,
+playtime claim) first takes the transaction-level advisory lock
+`pg_advisory_xact_lock(1668248429, hashtext('<player uuid>'))` (`CosmeticPurchaseSql.PLAYER_LOCK`,
+namespace `"cosm"`). surf-web should take the same lock when it writes `cosmetic_unlock` rows
+(trophy grants) so its writes are serialized with the microservice's.

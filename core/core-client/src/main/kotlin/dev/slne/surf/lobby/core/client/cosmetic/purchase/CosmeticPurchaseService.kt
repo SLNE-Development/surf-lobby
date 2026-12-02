@@ -70,10 +70,23 @@ object CosmeticPurchaseService {
 
     private fun BigDecimal.toFunken(): Long = setScale(0, java.math.RoundingMode.DOWN).toLong()
 
-    /** Buys [cosmeticId] (or its [variantKey]) for the player at the current catalog price. */
+    /** Players with a purchase running on this server. */
+    private val inFlight = InFlightKeys<UUID>()
+
+    /**
+     * Buys [cosmeticId] (or its [variantKey]) for the player at the current catalog price. A
+     * second purchase by the same player while one is still running on this server is answered
+     * with [PurchaseResult.AlreadyPending] right away (whatever it buys).
+     */
     suspend fun purchase(playerUuid: UUID, cosmeticId: String, variantKey: String? = null): PurchaseResult {
         localRejection(playerUuid, cosmeticId, variantKey)?.let { return it }
 
+        return inFlight.runExclusive(playerUuid, busy = { PurchaseResult.AlreadyPending(cosmeticId, variantKey) }) {
+            purchaseExclusive(playerUuid, cosmeticId, variantKey)
+        }
+    }
+
+    private suspend fun purchaseExclusive(playerUuid: UUID, cosmeticId: String, variantKey: String?): PurchaseResult {
         val currency = currency()
         if (currency == null || !currency.enabled) return PurchaseResult.CurrencyUnavailable
 

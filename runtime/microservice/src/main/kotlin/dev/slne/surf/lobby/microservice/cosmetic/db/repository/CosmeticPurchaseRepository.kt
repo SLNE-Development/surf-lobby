@@ -17,11 +17,13 @@ import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.select
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.selectAll
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.update
+import dev.slne.surf.lobby.api.cosmetic.model.CosmeticUnlock
 import dev.slne.surf.lobby.api.cosmetic.model.UnlockSource
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.CosmeticPurchase
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.PurchaseAction
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.PurchaseState
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.PurchaseTransitions
+import dev.slne.surf.lobby.core.common.cosmetic.rpc.PurchaseStart
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.PurchaseUpdateResult
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticPurchaseTable
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticUnlockTable
@@ -38,42 +40,57 @@ import java.util.*
  * servers, several microservice instances) cannot apply two transitions to the same purchase.
  */
 object CosmeticPurchaseRepository {
+    /** [createPurchase] retries when the purchase it conflicted with was settled in between. */
+    private const val CREATE_ATTEMPTS = 3
 
     suspend fun findPurchase(purchaseId: UUID): CosmeticPurchase? = suspendTransaction { selectPurchase(purchaseId) }
 
     /** Id of a PENDING purchase of the same entry by the player, or `null`. */
     suspend fun findPendingPurchaseId(playerUuid: UUID, cosmeticId: String, variantKey: String?): UUID? =
-        suspendTransaction {
-            CosmeticPurchaseTable.select(CosmeticPurchaseTable.purchaseId)
-                .where {
-                    (CosmeticPurchaseTable.playerUuid eq playerUuid) and
-                            (CosmeticPurchaseTable.cosmeticId eq cosmeticId) and
-                            (if (variantKey == null) CosmeticPurchaseTable.variantKey.isNull() else CosmeticPurchaseTable.variantKey eq variantKey) and
-                            (CosmeticPurchaseTable.state eq PurchaseState.PENDING)
-                }
-                .map { it[CosmeticPurchaseTable.purchaseId] }
-                .firstOrNull()
-        }
+        suspendTransaction { selectPendingPurchaseId(playerUuid, cosmeticId, variantKey) }
 
-    /** Stores [purchase] (state PENDING); returns `false` if a purchase with its id exists already. */
-    suspend fun createPurchase(purchase: CosmeticPurchase): Boolean = suspendTransaction {
-        CosmeticPurchaseTable.insertIgnore {
-            it[this.purchaseId] = purchase.purchaseId
-            it[this.playerUuid] = purchase.playerUuid
-            it[this.cosmeticId] = purchase.cosmeticId
-            it[this.variantKey] = purchase.variantKey
-            it[this.price] = purchase.price
-            it[this.transactionId] = null
-            it[this.state] = PurchaseState.PENDING
-            it[this.createdAt] = purchase.createdAt.toUtc()
-            it[this.updatedAt] = purchase.updatedAt.toUtc()
-            it[this.leaseUntil] = null
-        }.insertedCount > 0
+    /**
+     * Stores [purchase] (state PENDING) with `INSERT … ON CONFLICT DO NOTHING`. The insert loses
+     * against an existing row with the same id ([PurchaseStart.DuplicatePurchaseId]) and against
+     * another PENDING purchase of the same entry by the player (the partial unique index
+     * `cosmetic_purchase_pending_uq`, [PurchaseStart.AlreadyPending]); the index makes the second
+     * of two concurrent purchases fail here even though both passed the earlier checks.
+     */
+    suspend fun createPurchase(purchase: CosmeticPurchase): PurchaseStart = suspendTransaction {
+        repeat(CREATE_ATTEMPTS) {
+            val inserted = CosmeticPurchaseTable.insertIgnore {
+                it[this.purchaseId] = purchase.purchaseId
+                it[this.playerUuid] = purchase.playerUuid
+                it[this.cosmeticId] = purchase.cosmeticId
+                it[this.variantKey] = purchase.variantKey
+                it[this.price] = purchase.price
+                it[this.transactionId] = null
+                it[this.state] = PurchaseState.PENDING
+                it[this.createdAt] = purchase.createdAt.toUtc()
+                it[this.updatedAt] = purchase.updatedAt.toUtc()
+                it[this.leaseUntil] = null
+            }.insertedCount > 0
+            if (inserted) return@suspendTransaction PurchaseStart.Started(purchase)
+
+            if (selectPurchase(purchase.purchaseId) != null) {
+                return@suspendTransaction PurchaseStart.DuplicatePurchaseId(purchase.purchaseId, purchase.cosmeticId, purchase.variantKey)
+            }
+            val pending = selectPendingPurchaseId(purchase.playerUuid, purchase.cosmeticId, purchase.variantKey)
+            if (pending != null) {
+                return@suspendTransaction PurchaseStart.AlreadyPending(purchase.cosmeticId, purchase.variantKey, pending)
+            }
+            // The conflicting purchase was settled in between: try again.
+        }
+        error("Purchase ${purchase.purchaseId} kept conflicting with a purchase that vanished")
     }
 
     /**
      * Stores [transactionId] and grants the ownership in the same database transaction. Rejects
-     * with [PurchaseUpdateResult.AlreadyOwned] if the player obtained the entry another way since.
+     * with [PurchaseUpdateResult.AlreadyOwned] if the player owns the entry through anything but
+     * this purchase: the purchase row is locked (`FOR UPDATE`), the player's unlocks are
+     * serialized by [lockPlayerUnlocks], and the unlock is inserted *before* the transaction is
+     * stored, so an unlock this purchase did not insert (another purchase, a grant, a playtime
+     * claim, committed or still running) always answers `AlreadyOwned` and nothing changes.
      */
     suspend fun attachTransaction(purchaseId: UUID, transactionId: UUID): PurchaseUpdateResult = suspendTransaction {
         val current = selectPurchase(purchaseId, lock = true)
@@ -81,8 +98,9 @@ object CosmeticPurchaseRepository {
             return@suspendTransaction PurchaseTransitions.rejection(purchaseId, current, PurchaseAction.ATTACH_TRANSACTION)
         }
 
-        val existing = selectUnlock(current.playerUuid, current.cosmeticId, current.variantKey)
-        if (existing != null && existing.purchaseId != purchaseId) {
+        lockPlayerUnlocks(current.playerUuid)
+        val (unlock, _) = grantPurchase(current)
+        if (unlock.purchaseId != purchaseId) {
             return@suspendTransaction PurchaseUpdateResult.AlreadyOwned(current)
         }
 
@@ -93,11 +111,9 @@ object CosmeticPurchaseRepository {
             it[CosmeticPurchaseTable.transactionId] = transactionId
             it[CosmeticPurchaseTable.updatedAt] = nowUtc()
         }
-        if (updated == 0) {
-            return@suspendTransaction PurchaseTransitions.rejection(purchaseId, selectPurchase(purchaseId), PurchaseAction.ATTACH_TRANSACTION)
-        }
+        // The row is locked and was checked above; anything else must roll the unlock back.
+        check(updated == 1) { "Purchase $purchaseId changed while it was locked" }
 
-        grantPurchase(current)
         PurchaseUpdateResult.Updated(checkNotNull(selectPurchase(purchaseId)))
     }
 
@@ -115,6 +131,7 @@ object CosmeticPurchaseRepository {
             return@suspendTransaction PurchaseTransitions.rejection(purchaseId, purchase, PurchaseAction.COMPLETE)
         }
 
+        lockPlayerUnlocks(purchase.playerUuid)
         grantPurchase(purchase)
         PurchaseUpdateResult.Updated(purchase)
     }
@@ -134,6 +151,7 @@ object CosmeticPurchaseRepository {
             return@suspendTransaction PurchaseTransitions.rejection(purchaseId, purchase, PurchaseAction.FAIL)
         }
 
+        lockPlayerUnlocks(purchase.playerUuid)
         CosmeticVariantUnlockTable.deleteWhere { CosmeticVariantUnlockTable.purchaseId eq purchaseId }
         val baseRemoved = CosmeticUnlockTable.deleteWhere { CosmeticUnlockTable.purchaseId eq purchaseId } > 0
         if (baseRemoved) deleteEquippedCosmetic(purchase.playerUuid, purchase.cosmeticId)
@@ -175,8 +193,11 @@ object CosmeticPurchaseRepository {
 private fun pending(purchaseId: UUID): Op<Boolean> =
     (CosmeticPurchaseTable.purchaseId eq purchaseId) and (CosmeticPurchaseTable.state eq PurchaseState.PENDING)
 
-/** Grants the purchased entry with the purchase id, unless the player has an unlock already. */
-private suspend fun grantPurchase(purchase: CosmeticPurchase) {
+/**
+ * Grants the purchased entry with the purchase id, unless the player has an unlock already.
+ * Returns the stored unlock (the existing one if there was one) and whether it was inserted now.
+ */
+private suspend fun grantPurchase(purchase: CosmeticPurchase): Pair<CosmeticUnlock, Boolean> =
     insertUnlockIfMissing(
         purchase.playerUuid,
         purchase.cosmeticId,
@@ -184,7 +205,17 @@ private suspend fun grantPurchase(purchase: CosmeticPurchase) {
         UnlockSource.PURCHASE,
         purchase.purchaseId
     )
-}
+
+private suspend fun selectPendingPurchaseId(playerUuid: UUID, cosmeticId: String, variantKey: String?): UUID? =
+    CosmeticPurchaseTable.select(CosmeticPurchaseTable.purchaseId)
+        .where {
+            (CosmeticPurchaseTable.playerUuid eq playerUuid) and
+                    (CosmeticPurchaseTable.cosmeticId eq cosmeticId) and
+                    (if (variantKey == null) CosmeticPurchaseTable.variantKey.isNull() else CosmeticPurchaseTable.variantKey eq variantKey) and
+                    (CosmeticPurchaseTable.state eq PurchaseState.PENDING)
+        }
+        .map { it[CosmeticPurchaseTable.purchaseId] }
+        .firstOrNull()
 
 private suspend fun selectPurchase(purchaseId: UUID, lock: Boolean = false): CosmeticPurchase? {
     val query = CosmeticPurchaseTable.selectAll().where { CosmeticPurchaseTable.purchaseId eq purchaseId }
