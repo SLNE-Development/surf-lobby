@@ -177,21 +177,15 @@ internal object OutfitDialogs {
         }
     }
 
-    /** Renames the outfit and keeps its items (the outfit service only saves what is worn). */
+    /** Renames the outfit and keeps its items. */
     private fun rename(player: Player, outfit: Outfit, initialName: String, error: String? = null) {
         nameDialog(
             player, CosmeticMenuTexts.renameOutfitTitle(outfit.name), null, initialName, error,
             onInvalid = { p, raw, message -> rename(p, outfit, raw, message) },
         ) { p, name ->
             p.launchAction(andThen = { back(p) }) {
-                val uuid = p.uuid
-                val result = cosmeticRpcService.saveOutfit(uuid, outfit.position, name, outfit.items, CosmeticOutfitService.maxOutfits(uuid))
-                if (result is OutfitSaveResult.Saved) {
-                    CosmeticPlayerCache.update(uuid) { it.withOutfit(result.outfit) }
-                    CosmeticListeners.fire { it.onOutfitsChanged(uuid) }
-                } else {
-                    p.playFailure()
-                }
+                val result = CosmeticOutfitService.rename(p.uuid, outfit, name)
+                if (result !is OutfitSaveResult.Saved) p.playFailure()
                 p.sendMessage(CosmeticMessages.outfitSaveResult(result))
             }
         }

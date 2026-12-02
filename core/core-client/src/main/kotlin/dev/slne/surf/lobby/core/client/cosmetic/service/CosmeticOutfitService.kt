@@ -102,6 +102,21 @@ object CosmeticOutfitService {
         return result
     }
 
+    /** Renames [outfit] and keeps its items as they were saved. */
+    suspend fun rename(playerUuid: UUID, outfit: Outfit, name: String): OutfitSaveResult {
+        val trimmed = name.trim()
+        val max = maxOutfits(playerUuid)
+
+        CosmeticRules.validateOutfit(outfit.position, trimmed, outfit.items, max) { CosmeticCatalog[it] }?.let { return it }
+
+        val result = cosmeticRpcService.saveOutfit(playerUuid, outfit.position, trimmed, outfit.items, max)
+        if (result is OutfitSaveResult.Saved) {
+            CosmeticPlayerCache.update(playerUuid) { it.withOutfit(result.outfit) }
+            CosmeticListeners.fire { it.onOutfitsChanged(playerUuid) }
+        }
+        return result
+    }
+
     /**
      * Applies the outfit at [position]: equips every usable item with the variant and colour it was
      * saved with and skips the rest; slots without an item are left alone.

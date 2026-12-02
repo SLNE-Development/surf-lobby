@@ -10,6 +10,7 @@ import dev.slne.surf.lobby.api.cosmetic.model.CosmeticColor
 import dev.slne.surf.lobby.api.cosmetic.model.EffectMode
 import dev.slne.surf.lobby.api.cosmetic.model.EffectSettings
 import dev.slne.surf.lobby.api.cosmetic.model.PetAbility
+import dev.slne.surf.lobby.minestom.cosmetic.render.pet.PetActions
 import dev.slne.surf.lobby.api.cosmetic.model.PetBehavior
 import dev.slne.surf.lobby.api.cosmetic.model.PetSettings
 import dev.slne.surf.lobby.core.client.cosmetic.color.CosmeticColors
@@ -196,10 +197,25 @@ internal object PetDialog {
                     }
                     PetAbility.entries.forEach { ability ->
                         val has = details?.abilities?.contains(ability) == true
-                        button(
-                            buttonText = txt(CosmeticMenuTexts.petAbilityName(ability), CosmeticMenuTexts.DARK_GRAY),
-                            buttonTooltip = txt(if (has) CosmeticMenuTexts.ABILITY_UNAVAILABLE else CosmeticMenuTexts.ABILITY_MISSING, CosmeticMenuTexts.GRAY),
-                        ) { p, view -> open(p, cosmetic, back, view.getText(NAME_KEY)) }
+                        // Usable only when this pet has the ability and is the one next to the player.
+                        if (has && PetActions.hasAbility(player, ability)) {
+                            button(txt(CosmeticMenuTexts.petAbilityName(ability), CosmeticMenuTexts.WHITE)) { p, _ ->
+                                onMain {
+                                    p.closeDialog()
+                                    val done = when (ability) {
+                                        PetAbility.TRICK -> PetActions.trick(p)
+                                        PetAbility.RIDE -> PetActions.ride(p)
+                                        PetAbility.SHOULDER -> PetActions.toggleShoulder(p)
+                                    }
+                                    if (!done) p.playFailure()
+                                }
+                            }
+                        } else {
+                            button(
+                                buttonText = txt(CosmeticMenuTexts.petAbilityName(ability), CosmeticMenuTexts.DARK_GRAY),
+                                buttonTooltip = txt(if (has) CosmeticMenuTexts.ABILITY_UNAVAILABLE else CosmeticMenuTexts.ABILITY_MISSING, CosmeticMenuTexts.GRAY),
+                            ) { p, view -> open(p, cosmetic, back, view.getText(NAME_KEY)) }
+                        }
                     }
                     exitAction {
                         label(txt(CosmeticMenuTexts.CANCEL))

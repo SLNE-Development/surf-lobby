@@ -1,6 +1,7 @@
 package dev.slne.surf.lobby.minestom.cosmetic.menu
 
 import dev.slne.surf.api.minestom.inventory.framework.register
+import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
 import dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticListeners
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
@@ -47,6 +48,14 @@ object MinestomCosmeticMenuProvider : CosmeticMenuProvider {
 
     override fun openEmotes(player: Player) {
         onMain { if (ready(player)) EmoteWheelView.show(player, EmoteData()) }
+    }
+
+    override fun openPetSettings(player: Player) {
+        onMain {
+            if (!ready(player)) return@onMain
+            val pet = CosmeticPlayerCache[player.uuid]?.equippedId(CosmeticSlot.PET)?.let { CosmeticCatalog[it] }
+            if (pet == null) openWardrobe(player) else PetDialog.open(player, pet, back = { it.closeInventory() })
+        }
     }
 
     override fun openTrophies(viewer: Player, targetUuid: UUID, targetName: String) {

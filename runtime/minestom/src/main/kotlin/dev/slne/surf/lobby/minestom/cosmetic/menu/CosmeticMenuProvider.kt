@@ -35,6 +35,9 @@ interface CosmeticMenuProvider {
     /** Opens the emote wheel for [player]. */
     fun openEmotes(player: Player) = openWardrobe(player)
 
+    /** Opens the settings of the equipped pet of [player] (Shift + right click on the own pet). */
+    fun openPetSettings(player: Player) = openWardrobe(player)
+
     companion object {
         /** No menus yet: tells the player the wardrobe is not available. */
         val UNAVAILABLE: CosmeticMenuProvider = object : CosmeticMenuProvider {
@@ -67,4 +70,6 @@ object CosmeticMenus {
         provider.openTrophies(viewer, targetUuid, targetName)
 
     fun openEmotes(player: Player) = provider.openEmotes(player)
+
+    fun openPetSettings(player: Player) = provider.openPetSettings(player)
 }

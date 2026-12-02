@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.core.client.cosmetic.menu
 
+import dev.slne.surf.lobby.core.client.lobby.config.lobbyConfig
 import dev.slne.surf.lobby.api.cosmetic.model.*
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
 import dev.slne.surf.lobby.core.client.currency.Funken
@@ -18,11 +19,8 @@ import java.time.format.DateTimeFormatter
  */
 object CosmeticMenuTexts {
 
-    /**
-     * Link sent for "Funken" and the premium shop. PLACEHOLDER: there is no shop URL in the lobby
-     * config yet; replace this constant (or move it into `LobbyConfig`) before going live.
-     */
-    const val SHOP_URL = "https://shop.example.com"
+    /** Link sent for "Funken" and the premium shop: `shopUrl` of the lobby config. */
+    val SHOP_URL: String get() = lobbyConfig.shopUrl
 
     const val SPARK = "✦"
     const val NOTHING = "nichts"

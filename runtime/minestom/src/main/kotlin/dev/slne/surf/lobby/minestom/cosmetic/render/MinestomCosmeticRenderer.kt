@@ -240,8 +240,7 @@ object MinestomCosmeticRenderer : CosmeticRenderer {
                 return@addListener
             }
             when {
-                // The menu provider has no pet settings entry yet; the wardrobe leads there.
-                player.isSneaking -> CosmeticMenus.openWardrobe(player)
+                player.isSneaking -> CosmeticMenus.openPetSettings(player)
                 PetRenderer.ride(player) -> Unit
                 PetRenderer.toggleShoulder(player) -> Unit
                 else -> PetRenderer.hearts(player, event.target)

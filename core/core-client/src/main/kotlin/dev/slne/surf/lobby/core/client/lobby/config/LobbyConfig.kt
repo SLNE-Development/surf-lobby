@@ -13,6 +13,8 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable
  * is running
  * @property externalEventReplacesDefault whether the event NPCs and the navigator lead to
  * [externalEventTeleportLocation] instead of the event server while [externalEventEnabled]
+ * @property shopUrl the store (Tebex) players are sent to for Funken and premium; replace the
+ * placeholder default before going live
  */
 @ConfigSerializable
 data class LobbyConfig(
@@ -25,6 +27,7 @@ data class LobbyConfig(
     val externalEventEnabled: Boolean = false,
     val externalEventReplacesDefault: Boolean = false,
     val externalEventTeleportLocation: LocationConfig = LocationConfig(),
+    val shopUrl: String = "https://shop.example.com",
 ) {
     /**
      * A position in the lobby world. [world] is kept for the config format; the lobby server has a
