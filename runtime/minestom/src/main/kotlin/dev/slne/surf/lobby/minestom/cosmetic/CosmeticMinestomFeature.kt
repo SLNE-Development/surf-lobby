@@ -40,7 +40,7 @@ object CosmeticMinestomFeature : MinestomLobbyFeature {
         // ---------------------------------------------------------------------------------
         // EXTENSION POINTS: each implementation replaces exactly one of these two lines.
         CosmeticRendering.renderer = CosmeticRenderer.NONE // rendering: set the CosmeticRenderer here
-        CosmeticMenus.provider = CosmeticMenuProvider.UNAVAILABLE // menus: set the CosmeticMenuProvider here
+        CosmeticMenus.provider = dev.slne.surf.lobby.minestom.cosmetic.menu.MinestomCosmeticMenuProvider // menus: set the CosmeticMenuProvider here
         // ---------------------------------------------------------------------------------
 
         CosmeticRendering.renderer.onLoad()
