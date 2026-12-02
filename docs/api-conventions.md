@@ -33,11 +33,18 @@ interface SurfParkourApi {
 | navigator  | `SurfNavigatorApi`  | `NavigatorCapability`  | `SurfLobbyApi.navigator`  | |
 | visibility | `SurfVisibilityApi` | `VisibilityCapability` | `SurfLobbyApi.visibility` | `PlayerVisibilityState` |
 | parkour    | `SurfParkourApi`    | `ParkourCapability`    | `SurfLobbyApi.parkour`    | `model.ParkourStats`, `model.ParkourInfo`, `result.ParkourStartResult`, `event.ParkourRunFinishedEvent` |
-| cosmetic   | `SurfCosmeticApi`   | `CosmeticCapability`   | | |
+| cosmetic   | `SurfCosmeticApi`   | `CosmeticCapability`   | `SurfLobbyApi.cosmetics`  | `model.Cosmetic`, `model.CosmeticVariant`, `model.CosmeticSlot`, `model.CosmeticStyle`, `model.Outfit`, `model.OwnedTrophy`, … `result.EquipResult`, `result.GrantResult`, `result.PurchaseResult`, `event.CosmeticEquipEvent`, `event.CosmeticUnlockEvent` |
 
 `ParkourCapability` members: `isInParkour`, `currentParkour`, `openParkourMenu()`,
 `parkourStats()` (suspend), `startParkour(identifier)` (suspend). `SurfParkourApi` is implemented
 by `SurfParkourApiImpl` in `minestom.parkour.api`.
+
+`CosmeticCapability` members: `equippedCosmetic(slot)`, `equippedCosmetics()`, `ownsCosmetic`,
+`canUseCosmetic`, `cosmeticStyle`, `openWardrobe()`, and the suspending `equipCosmetic`,
+`unequipCosmetic`, `grantCosmetic`, `revokeCosmetic`, `purchaseCosmetic`, `ownedTrophies()`.
+`SurfCosmeticApi` is implemented by `SurfCosmeticApiImpl` in `core.client.cosmetic.api` (it needs
+no platform types: `openWardrobe` goes through `LobbyHooks.wardrobe`). Non-suspending members
+answer from the cached catalog and the cached data of players on this lobby server.
 
 `SurfLobbyApi` (the aggregator object) exposes every entry point (`SurfLobbyApi.navigator`, `SurfLobbyApi.visibility`, ...) and
 `SurfLobbyApi.player(uuid)`.

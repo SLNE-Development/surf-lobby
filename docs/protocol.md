@@ -137,7 +137,44 @@ Redis:
 
 | Kind | Name | Purpose |
 |------|------|---------|
-| plain pub/sub channel | `surf-lobby:cosmetic:catalog-changed` (`COSMETIC_CATALOG_CHANGED_CHANNEL`) | **external**: surf-web and `/surflobby cosmetic reload` announce catalog changes. Raw Redisson topic with a String codec, no surf-redis envelope. Payload (`CosmeticCatalogChangedMessage`): `{"cosmeticId":"chef_hat"}` reloads that entry with `findCosmetic`; `{}` (or `{"cosmeticId":null}`) reloads everything with `findCatalog`. Unknown keys are ignored; an unparsable payload is treated as `{}`. |
+| plain pub/sub channel | `surf-lobby:cosmetic:catalog-changed` (`COSMETIC_CATALOG_CHANGED_CHANNEL`) | **external**: surf-web and `/surflobby cosmetic reload` announce catalog changes; every lobby server subscribes (`CosmeticCatalogChannel`, see below). Raw Redisson topic with a String codec, no surf-redis envelope. Payload (`CosmeticCatalogChangedMessage`): `{"cosmeticId":"chef_hat"}` reloads that entry with `findCosmetic`; `{}` (or `{"cosmeticId":null}`) reloads everything with `findCatalog`. Unknown keys are ignored; an unparsable payload is treated as `{}`. |
 
 Postgres: schema `LobbySchemas.cosmetics`; every table and constraint is listed in
 `docs/cosmetics-schema.md`.
+
+### Lobby side (core-client `core.client.cosmetic`)
+
+Client lazy `cosmeticRpcService` (`core.client.cosmetic.rpc`). Everything is driven by
+`CosmeticLifecycle`, which `CosmeticMinestomFeature` calls:
+
+- **Catalog** (`CosmeticCatalog`): an immutable `CatalogSnapshot` in an `AtomicReference`. On enable
+  `findCatalog` runs in the background and is retried (5 s, 10 s, 20 s, 40 s, then every minute)
+  until the microservice answers; the server starts meanwhile and nothing is unequipped while the
+  catalog is not loaded.
+- **Catalog channel subscriber** (`CosmeticCatalogChannel`): subscribes
+  `surf-lobby:cosmetic:catalog-changed` with `LobbyClient.redisApi.redisson.getTopic(name,
+  StringCodec.INSTANCE)` (surf-redis shades Redisson to `dev.slne.surf.redis.libs.redisson`). A raw
+  topic is no surf-redis structure, so it is subscribed in the enable phase, after
+  `LobbyClient.connectRedis()` (`redisson` only exists once connected), not before the freeze.
+  A message with `cosmeticId` reloads that entry with `findCosmetic` (removed when `null`), `{}` or
+  an unparsable payload reloads everything. Afterwards the listeners are notified (renderer) and the
+  online players wearing an affected cosmetic are re-checked; what is no longer usable is
+  unequipped with "Dein <Name> wurde abgelegt, weil er gerade nicht verfügbar ist."
+  `/surflobby cosmetic reload [cosmetic]` publishes `{}` / `{"cosmeticId":"…"}` on the same channel
+  (every lobby server, this one included, reloads); if Redis is not reachable only this server
+  reloads.
+- **Player data** (`CosmeticPlayerCache`): `findPlayerData` on the first spawn, dropped again if the
+  player left while it loaded, dropped on quit. Then the usability rule (spec 7.3) is applied, the
+  renderer is told, and PLAYTIME unlocks are claimed: total playtime in whole hours from
+  `SurfPlaytimeApi.getTotalPlaytime` → `claimPlaytime` (skipped when the cached catalog shows nothing
+  to unlock); each new unlock is announced ("Freigeschaltet: <Name> für <n> Stunden Spielzeit!").
+  Opening the wardrobe repeats the re-check and the claim (claim at most once a minute).
+- **Purchases** (`CosmeticPurchaseService`): `createPurchase` → `TransactionUser.withPendingWithdrawalDecision`
+  on currency `funken` with additional data `cosmetic`, `variant` (variants only) and `purchase`
+  (purchase id); inside it `attachPurchaseTransaction` (Commit only on `Updated`) → `completePurchase`
+  on `Completed`, `failPurchase` on `ReservationFailed` / `RolledBack` / a thrown block; commit or
+  rollback failures are left to the recovery job. The Funken step runs non-cancellable.
+- **Recovery** (`CosmeticPurchaseRecovery`, every lobby server, every minute):
+  `claimStalePurchases(50, 120)` → `Transaction.byIdentifier(transactionId)`: COMMITTED →
+  `completePurchase`; ROLLED_BACK, EXPIRED, no transaction id or unknown transaction →
+  `failPurchase`; PENDING → retried after the lease (120 s) expired.
