@@ -3,6 +3,9 @@ package dev.slne.surf.lobby.minestom.cosmetic.render.core
 import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.api.minestom.extension.editEntityMeta
 import dev.slne.surf.api.minestom.permission.hasPermission
+import dev.slne.surf.core.api.SurfCoreApi
+import dev.slne.surf.core.api.minestom.util.asPlayerViewer
+import dev.slne.surf.core.api.minestom.util.surfPlayer
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticColor
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.core.client.cosmetic.access.ResolvedCosmetic
@@ -64,9 +67,9 @@ internal interface SlotRenderer {
 
 /**
  * Who sees a player's cosmetics: exactly those who see the player (the lobby's
- * [PlayerVisibilityStates], the same rule `VisibilityService` gives surf-api's `PlayerVisibility`).
- * Cosmetic entities are not players, so the lobby's viewer rule lets them through; they carry
- * their own viewable rule instead.
+ * [PlayerVisibilityStates], the same rule `VisibilityService` gives surf-api's `PlayerVisibility`,
+ * and surf-core's vanish through [SurfCoreApi.canSee]). Cosmetic entities are not players, so
+ * neither the lobby's viewer rule nor vanish hides them; they carry their own viewable rule instead.
  */
 internal object CosmeticVisibility {
 
@@ -75,7 +78,7 @@ internal object CosmeticVisibility {
         return PlayerVisibilityStates.get(viewer.uuid).shows(
             isTeamMember = { owner.hasPermission(LobbyPermissions.PLAYER_VISIBILITY_TEAM) },
             isFriend = { LobbyFriends.isOnlineFriend(viewer.uuid, owner.uuid) },
-        )
+        ) && SurfCoreApi.canSee(viewer.asPlayerViewer(), owner.surfPlayer)
     }
 
     /** The viewers of a particle or sound of [owner] at [at]: within 32 blocks and allowed to see [owner]. */
