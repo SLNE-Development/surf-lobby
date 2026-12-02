@@ -50,6 +50,6 @@ so the lobby and surf-core 3.0 go live together.
 
 ## Deployment
 
-- Run surf-core-minestom 3.0.0 on the lobby servers instead of surf-player-minestom and
+- Run surf-core-minestom 3.0.2 on the lobby servers instead of surf-player-minestom and
   surf-transaction-minestom, with the features the lobby needs enabled (`transaction` for Funken).
 - The Tebex command becomes `/surfcore transaction deposit <uuid> <currency> <amount> <reference>`.
