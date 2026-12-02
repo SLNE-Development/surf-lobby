@@ -27,11 +27,10 @@ import net.minestom.server.item.Material
 import net.minestom.server.item.component.TooltipDisplay
 import net.minestom.server.network.player.ResolvableProfile
 import net.minestom.server.sound.SoundEvent
-import java.util.*
 
 /**
  * Every item of the lobby hotbar. The layout is [HotbarSlots]; slot [HotbarSlots.GADGET] belongs
- * to the cosmetic feature.
+ * to the cosmetic feature. Each stack is built for its player, in their language.
  */
 object HotbarItems {
     val all: List<HotbarItem> = listOf(
@@ -72,15 +71,6 @@ object HotbarItems {
 object VisibilityHotbarItem : HotbarItem(HotbarSlots.VISIBILITY, "visibility") {
     override val permission = LobbyPermissions.PLAYER_VISIBILITY_ITEM
 
-    private val items = EnumMap<PlayerVisibilityState, ItemStack>(PlayerVisibilityState::class.java).apply {
-        for (state in PlayerVisibilityState.entries) {
-            put(state, buildItem(material(state)) {
-                displayName(LobbyItemContents.Visibility.name)
-                lore(*LobbyItemContents.Visibility.lore(state))
-            })
-        }
-    }
-
     private fun material(state: PlayerVisibilityState) = when (state) {
         PlayerVisibilityState.ALL -> Material.LIME_CANDLE
         PlayerVisibilityState.TEAM -> Material.YELLOW_CANDLE
@@ -88,7 +78,13 @@ object VisibilityHotbarItem : HotbarItem(HotbarSlots.VISIBILITY, "visibility") {
         PlayerVisibilityState.NONE -> Material.RED_CANDLE
     }
 
-    override fun buildFor(player: Player): ItemStack = items.getValue(PlayerVisibilityStates.get(player.uuid))
+    override fun buildFor(player: Player): ItemStack {
+        val state = PlayerVisibilityStates.get(player.uuid)
+        return buildItem(material(state)) {
+            displayName(LobbyItemContents.Visibility.name(player.uuid))
+            lore(*LobbyItemContents.Visibility.lore(player.uuid, state))
+        }
+    }
 
     override fun onInteract(player: Player) {
         VisibilityService.cycle(player)
@@ -97,18 +93,16 @@ object VisibilityHotbarItem : HotbarItem(HotbarSlots.VISIBILITY, "visibility") {
 
 /** Opens the parkour menu of the parkour feature. */
 object ParkourHotbarItem : HotbarItem(HotbarSlots.PARKOUR, "parkour") {
-    private val item = buildItem(Material.LEATHER_BOOTS) {
+    override fun buildFor(player: Player) = buildItem(Material.LEATHER_BOOTS) {
         builder.set(DataComponents.DYED_COLOR, TextColor.color(3, 252, 198))
         builder.set(
             DataComponents.TOOLTIP_DISPLAY,
             TooltipDisplay(false, setOf(DataComponents.DYED_COLOR, DataComponents.ATTRIBUTE_MODIFIERS))
         )
 
-        displayName(LobbyItemContents.Parkour.name)
-        lore(*LobbyItemContents.Parkour.lore)
+        displayName(LobbyItemContents.Parkour.name(player.uuid))
+        lore(*LobbyItemContents.Parkour.lore(player.uuid))
     }
-
-    override fun buildFor(player: Player) = item
 
     override fun onInteract(player: Player) {
         val parkour = LobbyHooks.parkour
@@ -125,16 +119,10 @@ object ParkourHotbarItem : HotbarItem(HotbarSlots.PARKOUR, "parkour") {
 object PushbackHotbarItem : HotbarItem(HotbarSlots.PUSHBACK, "pushback") {
     override val permission = LobbyPermissions.PUSHBACK_ITEM
 
-    private val enabledItem = item(enabled = true)
-    private val disabledItem = item(enabled = false)
-
-    private fun item(enabled: Boolean) = buildItem(Material.ENDER_EYE) {
-        displayName(LobbyItemContents.Pushback.name)
-        lore(*LobbyItemContents.Pushback.lore(enabled))
+    override fun buildFor(player: Player) = buildItem(Material.ENDER_EYE) {
+        displayName(LobbyItemContents.Pushback.name(player.uuid))
+        lore(*LobbyItemContents.Pushback.lore(player.uuid, PushbackStates.isEnabled(player.uuid)))
     }
-
-    override fun buildFor(player: Player) =
-        if (PushbackStates.isEnabled(player.uuid)) enabledItem else disabledItem
 
     override fun onInteract(player: Player) {
         val enabled = PushbackStates.toggle(player.uuid)
@@ -145,12 +133,10 @@ object PushbackHotbarItem : HotbarItem(HotbarSlots.PUSHBACK, "pushback") {
 
 /** Opens the navigator. */
 object NavigatorHotbarItem : HotbarItem(HotbarSlots.NAVIGATOR, "navigator") {
-    private val item = buildItem(Material.COMPASS) {
-        displayName(LobbyItemContents.Navigator.name)
-        lore(*LobbyItemContents.Navigator.lore)
+    override fun buildFor(player: Player) = buildItem(Material.COMPASS) {
+        displayName(LobbyItemContents.Navigator.name(player.uuid))
+        lore(*LobbyItemContents.Navigator.lore(player.uuid))
     }
-
-    override fun buildFor(player: Player) = item
 
     override fun onInteract(player: Player) {
         NavigatorView.open(player)
@@ -159,12 +145,10 @@ object NavigatorHotbarItem : HotbarItem(HotbarSlots.NAVIGATOR, "navigator") {
 
 /** Opens the wardrobe of the cosmetic feature. */
 object WardrobeHotbarItem : HotbarItem(HotbarSlots.WARDROBE, "wardrobe") {
-    private val item = buildItem(Material.ARMOR_STAND) {
-        displayName(LobbyItemContents.Wardrobe.name)
-        lore(*LobbyItemContents.Wardrobe.lore)
+    override fun buildFor(player: Player) = buildItem(Material.ARMOR_STAND) {
+        displayName(LobbyItemContents.Wardrobe.name(player.uuid))
+        lore(*LobbyItemContents.Wardrobe.lore(player.uuid))
     }
-
-    override fun buildFor(player: Player) = item
 
     override fun onInteract(player: Player) {
         openWardrobe(player)
@@ -176,7 +160,7 @@ object ProfileHotbarItem : HotbarItem(HotbarSlots.PROFILE, "profile") {
     override fun buildFor(player: Player) = buildItem(Material.PLAYER_HEAD) {
         player.skin?.let { builder.set(DataComponents.PROFILE, ResolvableProfile(it)) }
         displayName(LobbyItemContents.Profile.name(player.uuid))
-        lore(*LobbyItemContents.Profile.lore)
+        lore(*LobbyItemContents.Profile.lore(player.uuid))
     }
 
     override fun onInteract(player: Player) {

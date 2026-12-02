@@ -76,7 +76,7 @@ object LobbyNpcs {
         }
 
         mannequinNpc("spawn_rules", instance, LobbyLocations.SPAWN_RULES.toPos()) {
-            displayName = LobbyNpcContents.rulesNpcName
+            displayName = LobbyNpcContents.rulesNpcName()
             profile = LobbyNpcSkins.RULES.toResolvableProfile()
             scale = NPC_SCALE
 

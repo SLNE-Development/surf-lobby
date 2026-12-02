@@ -6,6 +6,8 @@ import dev.slne.surf.core.api.SurfCoreApi
 import dev.slne.surf.core.api.queue.SurfQueueApi
 import dev.slne.surf.core.api.server.SurfServer
 import dev.slne.surf.lobby.core.client.feature.CoreFeature
+import dev.slne.surf.lobby.core.client.i18n.sendTranslated
+import dev.slne.surf.lobby.core.client.i18n.translate
 import dev.slne.surf.lobby.core.client.lobby.config.lobbyConfig
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
 import dev.slne.surf.lobby.core.client.lobby.platform.LobbyPlatform
@@ -17,7 +19,8 @@ private val log = logger()
 /**
  * Sends players from the lobby to the event and survival server: through the surf-core queue,
  * or directly with `surf.lobby.queue.bypass` (and when the `queue` feature of surf-core is off on
- * this server).
+ * this server). The server labels "Event Server" and "Survival Server" are names and stay as they are
+ * in every language.
  */
 object LobbyQueue {
     fun queueToEventServer(playerUuid: UUID) {
@@ -26,13 +29,7 @@ object LobbyQueue {
 
     fun queueToSurvivalServer(playerUuid: UUID) {
         if (!lobbyConfig.survivalOpen && !LobbyPlatform.hasPermission(playerUuid, LobbyPermissions.SURVIVAL_BYPASS)) {
-            LobbyPlatform.audience(playerUuid)?.sendText {
-                spacer("[")
-                note("Nepomuk")
-                spacer("]")
-                appendSpace()
-                error("Der Survival Server startet bald, sei bereit!")
-            }
+            LobbyPlatform.audience(playerUuid)?.sendTranslated("lobby.queue.survival-starting-soon")
             return
         }
 
@@ -60,10 +57,7 @@ object LobbyQueue {
                 throw e
             } catch (e: Exception) {
                 log.atWarning().withCause(e).log("Failed to send %s to %s", playerUuid, serverName)
-                LobbyPlatform.audience(playerUuid)?.sendText {
-                    appendErrorPrefix()
-                    error("Du konntest nicht mit dem $serverLabel verbunden werden.")
-                }
+                LobbyPlatform.audience(playerUuid)?.sendTranslated("lobby.queue.connect-failed", "server" to serverLabel)
             }
         }
     }
@@ -75,26 +69,21 @@ object LobbyQueue {
         includeVelocityMessage: Boolean,
         bypassed: Boolean,
     ) {
-        LobbyPlatform.audience(playerUuid)?.sendText {
-            appendInfoPrefix()
-            if (bypassed) {
-                info("Du hast die Warteschlange umgangen und wirst nun mit dem $serverLabel verbunden...")
-            } else {
-                info("Du wirst nun mit dem $serverLabel verbunden...")
-            }
-        }
+        LobbyPlatform.audience(playerUuid)?.sendTranslated(
+            if (bypassed) "lobby.queue.bypassed" else "lobby.queue.connecting",
+            "server" to serverLabel
+        )
 
         val surfPlayer = SurfCoreApi.player(playerUuid).takeIf { it.isOnline }
             ?: error("SurfPlayer for player $playerUuid not found")
         val status = surfPlayer.send(server)
 
-        LobbyPlatform.audience(playerUuid)?.sendText {
-            if (status.isSuccessful()) {
-                appendSuccessPrefix()
-                success("Du wurdest erfolgreich zum $serverLabel teleportiert.")
-            } else {
-                appendErrorPrefix()
-                error("Es gab ein Problem beim Teleportieren zum $serverLabel: ${status.status}")
+        val audience = LobbyPlatform.audience(playerUuid) ?: return
+        if (status.isSuccessful()) {
+            audience.sendTranslated("lobby.queue.teleported", "server" to serverLabel)
+        } else {
+            audience.sendText {
+                append(audience.translate("lobby.queue.teleport-failed", "server" to serverLabel, "status" to status.status.toString()))
                 if (includeVelocityMessage) {
                     status.velocityMessage?.let {
                         error(": ")
@@ -108,13 +97,11 @@ object LobbyQueue {
     private suspend fun enqueue(playerUuid: UUID, server: SurfServer, serverLabel: String) {
         val queued = SurfQueueApi.queue(server).enqueue(playerUuid)
 
-        LobbyPlatform.audience(playerUuid)?.sendText {
+        LobbyPlatform.audience(playerUuid)?.let { audience ->
             if (queued) {
-                appendSuccessPrefix()
-                success("Du wurdest in die Warteschlange für den $serverLabel eingereiht.")
+                audience.sendTranslated("lobby.queue.enqueued", "server" to serverLabel)
             } else {
-                appendErrorPrefix()
-                error("Du bist bereits in einer Warteschlange!")
+                audience.sendTranslated("lobby.queue.already-queued")
             }
         }
     }

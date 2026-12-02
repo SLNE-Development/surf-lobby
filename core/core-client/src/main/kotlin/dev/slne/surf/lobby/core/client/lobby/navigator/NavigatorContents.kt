@@ -1,6 +1,5 @@
 package dev.slne.surf.lobby.core.client.lobby.navigator
 
-import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.adventure.buildText
 import dev.slne.surf.api.core.messages.adventure.key
 import dev.slne.surf.api.core.minimessage.miniMessage
@@ -11,18 +10,22 @@ import dev.slne.surf.event.data.EventDataSource
 import dev.slne.surf.event.state.EventServerState
 import dev.slne.surf.lobby.core.client.lobby.config.lobbyConfig
 import dev.slne.surf.lobby.core.client.lobby.event.EventServerStates
+import dev.slne.surf.lobby.core.client.i18n.translate
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.Component.empty
+import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
+import java.util.*
 
 /**
- * The names and lore lines of the navigator and the lobby selector.
+ * The names and lore lines of the navigator and the lobby selector, rendered in the language of
+ * the player `uuid` who opens it.
  */
 object NavigatorContents {
-    val lobbySelectorName = buildText { primary("Lobby Auswahl") }
-    val spawnName = buildText { primary("Spawn") }
-    val rulesName = buildText { primary("Regelwerk") }
-    val wardrobeName = buildText { primary("Garderobe") }
+    fun lobbySelectorName(uuid: UUID) = translate(uuid, "lobby.navigator.lobby-selector")
+    fun spawnName(uuid: UUID) = translate(uuid, "lobby.navigator.spawn")
+    fun rulesName(uuid: UUID) = translate(uuid, "lobby.navigator.rules")
+    fun wardrobeName(uuid: UUID) = translate(uuid, "lobby.navigator.wardrobe")
 
     val survivalServerName = buildText {
         append(miniMessage.deserialize("<gradient:#6edb53:#2cf58d>CastSMP "))
@@ -35,53 +38,42 @@ object NavigatorContents {
         append(miniMessage.deserialize("<gradient:#34e1eb:#1fb2db>$eventName "))
         darkSpacer("[Event]")
     }
-    val noLobbyAvailableName = buildText { error("Keine Lobby Server verfügbar") }
+    fun noLobbyAvailableName(uuid: UUID) = translate(uuid, "lobby.navigator.no-lobby")
 
-    fun survivalServerLore(): List<Component> = buildList {
+    fun survivalServerLore(uuid: UUID): List<Component> = buildList {
         val survivalSurfServer = SurfCoreApi.getServerByName(lobbyConfig.survivalServerName)
         val survivalState = survivalSurfServer?.state
 
         add(empty())
-        add(buildText {
-            spacer("Erlebe das Survival Abenteuer, mit")
-        })
-
-        add(buildText {
-            spacer("Freunden oder alleine.")
-        })
+        add(translate(uuid, "lobby.navigator.survival-description-1"))
+        add(translate(uuid, "lobby.navigator.survival-description-2"))
 
         add(empty())
-        add(buildText {
-            spacer("Unter anderem:")
-        })
+        add(translate(uuid, "lobby.navigator.among-others"))
 
         add(buildText {
             appendSpace()
             white("▪ ")
-            spacer("Grundstücke: ")
+            append(translate(uuid, "lobby.navigator.feature-plots"))
             white("/protect", TextDecoration.UNDERLINED)
         })
         add(buildText {
             appendSpace()
             white("▪ ")
-            spacer("Shopsystem: ")
+            append(translate(uuid, "lobby.navigator.feature-shop"))
             white("/shop", TextDecoration.UNDERLINED)
         })
         add(buildText {
             appendSpace()
             white("▪ ")
-            spacer("Köpfe: ")
+            append(translate(uuid, "lobby.navigator.feature-heads"))
             white("/hdb", TextDecoration.UNDERLINED)
         })
 
         add(empty())
 
         if (survivalState == SurfServerState.RUNNING) {
-            add(buildText {
-                darkSpacer("» ")
-                info("Spieler: ")
-                append(coloredPlayerCount(survivalSurfServer.getPlayerCount(), " 👤"))
-            })
+            add(players(uuid, survivalSurfServer.getPlayerCount()))
 
             add(empty())
             add(buildText {
@@ -90,7 +82,8 @@ object NavigatorContents {
                     font(key("surf:menu"))
                 }
                 appendSpace()
-                white("Verbinden zum Survival Server ".toSmallCaps())
+                append(white(uuid, "lobby.navigator.connect-survival"))
+                appendSpace()
                 darkSpacer("[")
                 note("Premium")
                 darkSpacer("]")
@@ -102,17 +95,14 @@ object NavigatorContents {
                 }
                 appendSpace()
 
-                white("Teleport zum Survival-Schiff".toSmallCaps())
+                append(white(uuid, "lobby.navigator.teleport-survival"))
             })
         } else {
-            add(buildText {
-                darkSpacer("» ")
-                error("Derzeit nicht verfügbar")
-            })
+            add(translate(uuid, "lobby.navigator.unavailable"))
         }
     }
 
-    fun eventServerLore(): List<Component> = buildList {
+    fun eventServerLore(uuid: UUID): List<Component> = buildList {
         val eventSurfServer = SurfCoreApi.getServerByName(lobbyConfig.eventServerName)
         val eventState = EventServerStates.state
         val currentEvent = currentEvent()
@@ -120,9 +110,7 @@ object NavigatorContents {
         add(empty())
 
         if (currentEvent == null) {
-            add(buildText {
-                spacer("Derzeit findet kein Event statt.")
-            })
+            add(translate(uuid, "lobby.navigator.no-event"))
         } else {
             currentEvent.description.split("<br>").forEach {
                 add(buildText {
@@ -132,9 +120,7 @@ object NavigatorContents {
 
             if (currentEvent.features.isNotEmpty()) {
                 add(empty())
-                add(buildText {
-                    spacer("Unter anderem:")
-                })
+                add(translate(uuid, "lobby.navigator.among-others"))
 
                 currentEvent.features.shuffled().take(3).forEach { feature ->
                     add(buildText {
@@ -149,11 +135,7 @@ object NavigatorContents {
             add(empty())
 
             if (eventSurfServer?.state == SurfServerState.RUNNING) {
-                add(buildText {
-                    darkSpacer("» ")
-                    info("Spieler: ")
-                    append(coloredPlayerCount(eventSurfServer.getPlayerCount(), " 👤"))
-                })
+                add(players(uuid, eventSurfServer.getPlayerCount()))
 
                 if (eventState == EventServerState.OPEN) {
                     add(empty())
@@ -164,7 +146,8 @@ object NavigatorContents {
                         }
                         appendSpace()
 
-                        white("Verbinden zum Event Server ".toSmallCaps())
+                        append(white(uuid, "lobby.navigator.connect-event"))
+                        appendSpace()
                         darkSpacer("[")
                         note("Premium")
                         darkSpacer("]")
@@ -175,55 +158,50 @@ object NavigatorContents {
                             font(key("surf:menu"))
                         }
                         appendSpace()
-                        white("Teleport zum Event-Schiff".toSmallCaps())
+                        append(white(uuid, "lobby.navigator.teleport-event"))
                     })
                 } else {
-                    add(buildText {
-                        darkSpacer("» ")
-                        error("Derzeit geschlossen")
-                    })
+                    add(translate(uuid, "lobby.navigator.closed"))
                 }
             } else {
-                add(buildText {
-                    darkSpacer("» ")
-                    error("Derzeit nicht verfügbar")
-                })
+                add(translate(uuid, "lobby.navigator.unavailable"))
             }
         }
     }
 
     fun lobbyServerName(server: SurfServer) = buildText { variableValue(server.displayName) }
 
-    fun lobbyServerLore(server: SurfServer): List<Component> = buildList {
+    fun lobbyServerLore(uuid: UUID, server: SurfServer): List<Component> = buildList {
         val state = server.state
 
         add(empty())
-        add(buildText {
-            spacer("-")
-            appendSpace()
-            note("Status: ")
-            variableValue(
-                if (state == SurfServerState.RUNNING) "Online" else "Offline"
+        // "Online" and "Offline" are the same in every language.
+        add(translate(uuid, "lobby.selector.status", "status" to if (state == SurfServerState.RUNNING) "Online" else "Offline"))
+        add(
+            translate(
+                uuid,
+                "lobby.selector.players",
+                "players" to server.getPlayerCount().toString(),
+                "max" to server.maxPlayers.toString()
             )
-        })
-        add(buildText {
-            spacer("-")
-            appendSpace()
-            note("Spieler: ")
-            variableValue("${server.getPlayerCount()} / ${server.maxPlayers}")
-        })
+        )
 
         if (state == SurfServerState.RUNNING) {
             add(empty())
-            add(buildText {
-                spacer("» Klicke zum Verbinden")
-            })
+            add(translate(uuid, "lobby.selector.click-to-connect"))
         }
     }
 
     fun lobbyServers(): List<SurfServer> = SurfCoreApi
         .getServerByCategory(lobbyConfig.lobbyCategory)
         .sortedBy { it.displayName }
+
+    /** `» Spieler: 12 👤` with the count coloured by how full the server is. */
+    private fun players(uuid: UUID, playerCount: Int) =
+        translate(uuid, "lobby.navigator.players", "count" to coloredPlayerCount(playerCount, " 👤"))
+
+    /** [key] in white (the text itself has no colour). */
+    private fun white(uuid: UUID, key: String) = translate(uuid, key).colorIfAbsent(NamedTextColor.WHITE)
 
     private fun coloredPlayerCount(playerCount: Int, extra: String) = buildText {
         when (playerCount) {
