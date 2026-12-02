@@ -24,6 +24,23 @@ object LobbyMessages {
         error("Der Event Server ist aktuell geschlossen!")
     }
 
+    /** The social media channels, one clickable line each (social media NPC). */
+    fun Audience.sendNpcSocialMedia() {
+        sendText {
+            appendInfoPrefix()
+            primary("Unsere Social Media Kanäle findest du hier:")
+        }
+        sendSocialMediaLink("YouTube", "https://www.youtube.com/@castcraftersmp")
+        sendSocialMediaLink("Instagram", "https://www.instagram.com/castcrafter.de/")
+        sendSocialMediaLink("TikTok", "https://www.tiktok.com/@castcrafter.de")
+    }
+
+    private fun Audience.sendSocialMediaLink(name: String, url: String) = sendText {
+        spacer("  » ")
+        variableValue(name)
+        clickOpensUrl(url)
+    }
+
     fun Audience.sendNpcRules() = sendText {
         appendInfoPrefix()
         primary("Das Regelwerk findest du hier: ")

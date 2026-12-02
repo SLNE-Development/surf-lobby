@@ -47,7 +47,7 @@ enum class LobbyLocations(
         yaw = -143.0f,
         pitch = 0.0f
     ),
-    SPAWN_SHOP(
+    SPAWN_SOCIAL_MEDIA(
         x = 97.5,
         y = 149.0,
         z = 307.5,

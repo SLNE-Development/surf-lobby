@@ -12,6 +12,7 @@ import dev.slne.surf.lobby.core.client.lobby.event.decideEventJoin
 import dev.slne.surf.lobby.core.client.lobby.location.LobbyLocations
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendEventServerClosed
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendNpcRules
+import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendNpcSocialMedia
 import dev.slne.surf.lobby.core.client.lobby.npc.LobbyNpcContents
 import dev.slne.surf.lobby.core.client.lobby.npc.LobbyNpcSkins
 import dev.slne.surf.lobby.core.client.lobby.queue.LobbyQueue
@@ -31,7 +32,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * The NPCs of the lobby: survival and event NPC at the ships (queue to the server), the NPCs at
- * the spawn (teleport to the ships, rules) and the shop NPC.
+ * the spawn (teleport to the ships, rules) and the social media NPC.
  */
 object LobbyNpcs {
     private const val NPC_SCALE = 1.5
@@ -110,10 +111,12 @@ object LobbyNpcs {
             }
         }
 
-        mannequinNpc("shop", instance, LobbyLocations.SPAWN_SHOP.toPos()) {
-            displayName = LobbyNpcContents.shopNpcName
+        mannequinNpc("spawn_social_media", instance, LobbyLocations.SPAWN_SOCIAL_MEDIA.toPos()) {
+            displayName = LobbyNpcContents.socialMediaNpcName
             profile = LobbyNpcSkins.UNKNOWN.toResolvableProfile()
             scale = NPC_SCALE
+
+            onInteract { it.player.sendNpcSocialMedia() }
         }
     }
 

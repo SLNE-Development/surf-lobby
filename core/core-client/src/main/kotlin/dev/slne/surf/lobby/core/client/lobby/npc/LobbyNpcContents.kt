@@ -29,8 +29,8 @@ object LobbyNpcContents {
         note("Event".toSmallCaps(), TextDecoration.BOLD)
     }
 
-    val shopNpcName = buildText {
-        note("Shop".toSmallCaps(), TextDecoration.BOLD, TextDecoration.OBFUSCATED)
+    val socialMediaNpcName = buildText {
+        note("Social Media".toSmallCaps(), TextDecoration.BOLD)
     }
 
     val rulesNpcName = buildText {
