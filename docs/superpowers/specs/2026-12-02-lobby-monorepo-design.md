@@ -66,11 +66,13 @@ config), `parkour`, `cosmetic`, `currency` (Funken helpers).
 
 ```
 dev.slne.surf.lobby.api
-  SurfLobbyPlayer            @JvmInline value class (uuid) : LobbyCapability, ParkourCapability, CosmeticCapability
-  SurfLobbyApi               object (aggregator, like SurfPlayerApi): player(uuid), lobby, parkour, cosmetics
-  lobby/SurfLobbyCoreApi     openNavigator(uuid), visibilityState(uuid), setVisibilityState(...)
-  lobby/LobbyCapability
-  lobby/PlayerVisibilityState enum
+  SurfLobbyPlayer            @JvmInline value class (uuid) : NavigatorCapability, VisibilityCapability, ParkourCapability, CosmeticCapability
+  SurfLobbyApi               object (aggregator, like SurfPlayerApi): player(uuid), navigator, visibility, parkour, cosmetics
+  navigator/SurfNavigatorApi openNavigator(uuid), teleportToSpawn(uuid)
+  navigator/NavigatorCapability
+  visibility/SurfVisibilityApi visibilityState(uuid), setVisibilityState(uuid, state)
+  visibility/VisibilityCapability
+  visibility/PlayerVisibilityState enum
   parkour/SurfParkourApi     isInParkour(uuid), openParkourMenu(uuid), suspend stats(uuid), parkours()
   parkour/ParkourCapability
   parkour/model/…            ParkourStats, ParkourInfo (no platform types)

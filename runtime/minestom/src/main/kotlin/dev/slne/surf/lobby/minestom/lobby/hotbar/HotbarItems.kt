@@ -3,7 +3,7 @@ package dev.slne.surf.lobby.minestom.lobby.hotbar
 import dev.slne.surf.api.core.messages.adventure.playSound
 import dev.slne.surf.api.minestom.builder.buildItem
 import dev.slne.surf.api.minestom.inventory.framework.open
-import dev.slne.surf.lobby.api.lobby.PlayerVisibilityState
+import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
 import dev.slne.surf.lobby.core.client.lobby.hook.LobbyHooks
 import dev.slne.surf.lobby.core.client.lobby.hotbar.HotbarSlots
 import dev.slne.surf.lobby.core.client.lobby.hotbar.LobbyItemContents

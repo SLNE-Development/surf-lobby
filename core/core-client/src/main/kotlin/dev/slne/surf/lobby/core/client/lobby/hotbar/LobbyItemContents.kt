@@ -2,7 +2,7 @@ package dev.slne.surf.lobby.core.client.lobby.hotbar
 
 import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.adventure.buildText
-import dev.slne.surf.lobby.api.lobby.PlayerVisibilityState
+import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextColor

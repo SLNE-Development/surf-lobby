@@ -1,7 +1,7 @@
 package dev.slne.surf.lobby.core.client.lobby.message
 
 import dev.slne.surf.api.core.messages.adventure.sendText
-import dev.slne.surf.lobby.api.lobby.PlayerVisibilityState
+import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
 import net.kyori.adventure.audience.Audience
 
 /**

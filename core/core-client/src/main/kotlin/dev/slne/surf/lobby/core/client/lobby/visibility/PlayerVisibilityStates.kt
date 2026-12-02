@@ -1,6 +1,6 @@
 package dev.slne.surf.lobby.core.client.lobby.visibility
 
-import dev.slne.surf.lobby.api.lobby.PlayerVisibilityState
+import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 

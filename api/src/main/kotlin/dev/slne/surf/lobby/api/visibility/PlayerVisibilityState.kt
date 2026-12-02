@@ -1,4 +1,4 @@
-package dev.slne.surf.lobby.api.lobby
+package dev.slne.surf.lobby.api.visibility
 
 /**
  * Which other players a player sees in the lobby. The visibility item in the hotbar cycles through

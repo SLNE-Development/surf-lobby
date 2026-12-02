@@ -30,11 +30,12 @@ interface SurfParkourApi {
 
 | Feature  | Entry point        | Player capability    |
 |----------|--------------------|----------------------|
-| lobby    | `SurfLobbyCoreApi` | `LobbyCapability`    |
+| navigator  | `SurfNavigatorApi`  | `NavigatorCapability`  |
+| visibility | `SurfVisibilityApi` | `VisibilityCapability` |
 | parkour  | `SurfParkourApi`   | `ParkourCapability`  |
 | cosmetic | `SurfCosmeticApi`  | `CosmeticCapability` |
 
-`SurfLobbyApi` (the aggregator object) exposes every entry point (`SurfLobbyApi.lobby`, ...) and
+`SurfLobbyApi` (the aggregator object) exposes every entry point (`SurfLobbyApi.navigator`, `SurfLobbyApi.visibility`, ...) and
 `SurfLobbyApi.player(uuid)`.
 
 ## 2. One capability per feature for a player: `<Feature>Capability`
@@ -43,13 +44,14 @@ Everything a single player can do or has in a feature lives in `<Feature>Capabil
 package:
 
 ```kotlin
-interface LobbyCapability {
+interface VisibilityCapability {
     val uuid: UUID
 
     val visibilityState: PlayerVisibilityState
-        get() = SurfLobbyCoreApi.visibilityState(uuid)
+        get() = SurfVisibilityApi.visibilityState(uuid)
 
-    fun openNavigator() = SurfLobbyCoreApi.openNavigator(uuid)
+    fun setVisibilityState(state: PlayerVisibilityState) =
+        SurfVisibilityApi.setVisibilityState(uuid, state)
 }
 ```
 
@@ -92,7 +94,7 @@ capability to the class's list of interfaces and nothing else.
 
 - `Surf<Feature>ApiImpl` in `core.client.<feature>.api`, registered with
   `@AutoService(Surf<Feature>Api::class)` — either in core-client or, if it needs platform types,
-  in the runtime module (`minestom.<feature>.api`, like `SurfLobbyCoreApiImpl`).
+  in the runtime module (`minestom.<feature>.api`, like `SurfNavigatorApiImpl`).
 - Platform hooks a feature needs from Minestom form one interface `<Feature>Platform` in
   `core.client.<feature>.platform`, implemented once in the runtime module with `@AutoService`
   (`LobbyPlatform` / `MinestomLobbyPlatform`). That is the only other place AutoService is used.
