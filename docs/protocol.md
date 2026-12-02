@@ -168,15 +168,17 @@ Client lazy `cosmeticRpcService` (`core.client.cosmetic.rpc`). Everything is dri
 - **Player data** (`CosmeticPlayerCache`): `findPlayerData` on the first spawn, dropped again if the
   player left while it loaded, dropped on quit. Then the usability rule (spec 7.3) is applied, the
   renderer is told, and PLAYTIME unlocks are claimed: total playtime in whole hours from
-  `SurfPlaytimeApi.getTotalPlaytime` → `claimPlaytime` (skipped when the cached catalog shows nothing
+  surf-core's `SurfPlaytimeApi.getTotalPlaytime` (skipped while its `playtime` feature is off) → `claimPlaytime` (skipped when the cached catalog shows nothing
   to unlock); each new unlock is announced ("Freigeschaltet: <Name> für <n> Stunden Spielzeit!").
   Opening the wardrobe repeats the re-check and the claim (claim at most once a minute).
-- **Purchases** (`CosmeticPurchaseService`): `createPurchase` → `TransactionUser.withPendingWithdrawalDecision`
+- **Purchases** (`CosmeticPurchaseService`, surf-core transaction API `dev.slne.surf.core.api.transaction`;
+  with the `transaction` feature off on the server the currency counts as unavailable):
+  `createPurchase` → `TransactionUser.withPendingWithdrawalDecision`
   on currency `funken` with additional data `cosmetic`, `variant` (variants only) and `purchase`
   (purchase id); inside it `attachPurchaseTransaction` (Commit only on `Updated`) → `completePurchase`
   on `Completed`, `failPurchase` on `ReservationFailed` / `RolledBack` / a thrown block; commit or
   rollback failures are left to the recovery job. The Funken step runs non-cancellable.
-- **Recovery** (`CosmeticPurchaseRecovery`, every lobby server, every minute):
+- **Recovery** (`CosmeticPurchaseRecovery`, every lobby server with the `transaction` feature, every minute):
   `claimStalePurchases(50, 120)` → `Transaction.byIdentifier(transactionId)`: COMMITTED →
   `completePurchase`; ROLLED_BACK, EXPIRED, no transaction id or unknown transaction →
   `failPurchase`; PENDING → retried after the lease (120 s) expired.

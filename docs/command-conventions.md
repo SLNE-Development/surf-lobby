@@ -33,8 +33,9 @@ Every command of surf-lobby follows these rules (the rules of surf-player, adapt
   `create`, `delete`, `toggle`, `give`, `take`. No synonyms.
 - Short aliases exist only for the most used actions and are listed in the help (`/garderobe` =
   `/wardrobe`).
-- Arguments look the same everywhere: a player argument suggests players online in the network
-  (names, case-insensitive), pages are `[seite]`.
+- Arguments look the same everywhere: a player argument is surf-core's vanish-aware
+  `playerArgument` (online only) or `offlinePlayerArgument` (also offline players); both suggest
+  the players online in the network the sender may see (names, case-insensitive). Pages are `[seite]`.
 
 ## 4. Messages
 

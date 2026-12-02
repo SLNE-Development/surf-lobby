@@ -27,7 +27,7 @@ Decisions taken with the owner:
 | Trophy data | Not migrated automatically. After release the owner sends a Postgres export of `trophy_*`; we answer with SQL that creates `cosmetic` rows + unlocks + equipped trophies. |
 | DB style | No JSON columns. Normalised tables, enums, CHECK constraints. |
 | Kill switches | `enabled` + `published` on cosmetics and variants **and** the permission `surf.lobby.cosmetic.use.<id>`. |
-| Currency | "Funken", surf-transaction currency `funken`, 0 decimals, 1 € = 100. Changes in surf-transaction happen in their own repo/PR. |
+| Currency | "Funken", surf-core transaction currency `funken` (surf-transaction until surf-core 3.0), 0 decimals, 1 € = 100. Changes in surf-core happen in their own repo/PR. |
 | Catalog admin | surf-web edits the catalog tables and publishes a Redis message (section 7). Changes in surf-web happen in their own repo/PR. |
 | Delivery | Branch `feat/lobby-monorepo-cosmetics`, draft PR, nothing merged. |
 
@@ -54,8 +54,10 @@ Build files are copied from surf-player (`ref`: its `api`, `core/*`, `runtime/mi
 
 - core-client: `implementation("dev.slne.surf.event:surf-event-base-server-state:+")`,
   `implementation("dev.slne.surf.event.data:surf-event-data-source:+")` (relocated in the shadow
-  jar as today), `compileOnly` surf-player-api, `compileOnly` surf-transaction-api.
-- minestom: `pluginDependencies { surf-rabbitmq-minestom, surf-redis-minestom, surf-player-minestom, surf-transaction-minestom }`.
+  jar as today), `compileOnly(libs.surf.core.api.common)` (surf-core 3.0.0, which contains the
+  former surf-player and surf-transaction APIs; see `docs/surf-core-3-port.md`).
+- minestom: `compileOnly(libs.surf.core.api.minestom)`,
+  `pluginDependencies { surf-rabbitmq-minestom, surf-redis-minestom, surf-core-minestom }`.
 - microservice: `withSurfDatabaseR2dbc("2.3.5", "dev.slne.surf.lobby.libs.database")`.
 
 Packages: `dev.slne.surf.lobby.{api|core.common|core.client|microservice|minestom}.<feature>.<layer>`
@@ -111,8 +113,8 @@ Everything the old code does (branch `version/26.2`, modules `surf-lobby-core-cl
 - The trophy hotbar item is removed. A **"Garderobe"** hotbar item opens the wardrobe; the
   equipped gadget gets its own hotbar slot.
 - Hotbar slots: 0 visibility, 1 parkour, 2 pushback, 4 navigator, 5 wardrobe, 6 gadget, 8 profile.
-- Hooks for parkour/trophy disappear (parkour is local now). Profile/settings/queue/friends keep
-  using surf-player-api.
+- Hooks for parkour/trophy disappear (parkour is local now). Profile/settings/queue/friends use
+  the surf-core API (formerly surf-player-api), guarded for features switched off per server.
 - The dead `NO_EVENT_MESSAGE` branch and the navigator "???" button become: the "C" button opens the wardrobe.
 - Commands follow `docs/command-conventions.md`: `/spawn`, `/parkour …`, `/wardrobe` (`/garderobe`),
   `/emote <name>`, `/trophies [spieler]`; admin under `/surflobby <feature> <action>`
@@ -254,7 +256,7 @@ Equip validation of ownership/flags happens in the microservice; permissions in 
 3. On commit success → `completePurchase`; on reservation failure (insufficient funds, currency
    disabled) or rollback → `failPurchase` and a message.
 4. Recovery: every lobby server runs a job each minute: `claimStalePurchases` (lease prevents two
-   servers handling the same purchase), looks the transaction up via the surf-transaction API and
+   servers handling the same purchase), looks the transaction up via the surf-core transaction API and
    calls `completePurchase` (COMMITTED) or `failPurchase` (EXPIRED/ROLLED_BACK/missing).
    Multiple microservice instances are safe because every state change is
    `UPDATE … WHERE purchase_id = ? AND state = 'PENDING'`.
@@ -316,8 +318,8 @@ Placeholder icons: the cosmetic's own `item_model`; fallback materials when a mo
 
 ## 10. Work outside this repository
 
-- surf-transaction: currency `funken` bootstrap docs/command, per-currency `/pay` lock, idempotent
-  deposit by external reference (Tebex transaction id).
+- surf-transaction (now part of surf-core 3.0): currency `funken` bootstrap docs/command,
+  per-currency `/pay` lock, idempotent deposit by external reference (Tebex transaction id).
 - surf-web: Drizzle schema for the new tables (sections 6, 7.2), trophy pages on the new tables,
   catalog editor that publishes `surf-lobby:cosmetic:catalog-changed`.
 - surf-minestom-lobby: plugin list/egg (`surf-lobby-minestom`, no `surf-parkour-minestom`,
