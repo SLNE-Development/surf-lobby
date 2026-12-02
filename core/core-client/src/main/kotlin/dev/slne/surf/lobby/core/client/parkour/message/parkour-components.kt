@@ -1,6 +1,7 @@
 package dev.slne.surf.lobby.core.client.parkour.message
 
 import dev.slne.surf.api.core.messages.builder.SurfComponentBuilder
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.format.TextDecoration
 
@@ -16,6 +17,7 @@ fun SurfComponentBuilder.parkourColored(text: Any, vararg decoration: TextDecora
     coloredComponent(text.toString(), parkourColor, *decoration)
 
 /**
- * Appends the prefix every line of a multi-line message starts with.
+ * This text (e.g. a translated one) in the parkour accent colour wherever it sets no colour of
+ * its own; the translation format has no tag for the accent colour.
  */
-fun SurfComponentBuilder.appendLinePrefix() = darkSpacer("» ")
+fun Component.inParkourColor(): Component = colorIfAbsent(parkourColor)

@@ -30,9 +30,9 @@ import kotlin.system.measureTimeMillis
 private val parkourHelp = CommandHelp(
     "/parkour",
     listOf(
-        HelpEntry("/parkour play <parkour>", "Startet einen Parkour", ParkourPermissions.COMMAND_PLAY),
-        HelpEntry("/parkour list [seite]", "Zeigt alle Parkours", ParkourPermissions.COMMAND_LIST),
-        HelpEntry("/parkour stats", "Zeigt deine Parkour-Statistiken", ParkourPermissions.COMMAND_STATS),
+        HelpEntry("/parkour play <parkour>", "parkour.help.play", ParkourPermissions.COMMAND_PLAY),
+        HelpEntry("/parkour list [seite]", "parkour.help.list", ParkourPermissions.COMMAND_LIST),
+        HelpEntry("/parkour stats", "parkour.help.stats", ParkourPermissions.COMMAND_STATS),
     )
 )
 
@@ -61,11 +61,11 @@ fun parkourCommand() = commandAPICommand("parkour") {
             val parkours = ParkourService.parkours
 
             if (parkours.isEmpty()) {
-                sender.sendMessage(ParkourMessages.noParkourFound())
+                sender.sendMessage(ParkourMessages.noParkourFound(sender))
                 return@anyExecutor
             }
 
-            sender.sendMessage(ParkourMessages.parkourList(parkours, page))
+            sender.sendMessage(ParkourMessages.parkourList(sender, parkours, page))
         }
     })
 
@@ -74,7 +74,7 @@ fun parkourCommand() = commandAPICommand("parkour") {
 
         playerExecutorSuspend { player, _ ->
             val stats = ParkourStatsService.stats(player.uuid)
-            player.sendMessage(if (stats == null) ParkourMessages.noStats() else ParkourMessages.personalStats(stats))
+            player.sendMessage(if (stats == null) ParkourMessages.noStats(player) else ParkourMessages.personalStats(player, stats))
         }
     })
 }
@@ -84,7 +84,7 @@ fun parkourAdminActions() = listOf(
     MinestomAdminAction(
         "create",
         ParkourPermissions.ADMIN_CREATE,
-        "Erstellt einen Parkour",
+        "parkour.admin.help.create",
         "<identifier> <displayname> <respawn> <ecke1> <ecke2>"
     ) {
         stringArgument("identifier")
@@ -101,17 +101,17 @@ fun parkourAdminActions() = listOf(
             val corner2 = args.get<Vec>("corner2")
 
             if (identifier.contains(" ")) {
-                player.sendMessage(ParkourMessages.identifierContainsSpaces())
+                player.sendMessage(ParkourMessages.identifierContainsSpaces(player))
                 return@playerExecutor
             }
 
             if (ParkourService.exists(identifier)) {
-                player.sendMessage(ParkourMessages.identifierTaken())
+                player.sendMessage(ParkourMessages.identifierTaken(player))
                 return@playerExecutor
             }
 
             val world = player.instance?.let(::parkourWorldNameOf) ?: run {
-                player.sendMessage(ParkourMessages.worldWithoutName())
+                player.sendMessage(ParkourMessages.worldWithoutName(player))
                 return@playerExecutor
             }
 
@@ -124,11 +124,11 @@ fun parkourAdminActions() = listOf(
                 ParkourLocation(world, respawn.x(), respawn.y(), respawn.z(), position.yaw(), position.pitch())
             )
 
-            player.sendMessage(ParkourMessages.parkourCreated(displayName))
+            player.sendMessage(ParkourMessages.parkourCreated(player, displayName))
         }
     },
 
-    MinestomAdminAction("reload", ParkourPermissions.ADMIN_RELOAD, "Lädt die Parkours neu") {
+    MinestomAdminAction("reload", ParkourPermissions.ADMIN_RELOAD, "parkour.admin.help.reload") {
         anyExecutor { sender, _ ->
             val message = try {
                 CommandMessages.configReloaded(sender, "parkour", measureTimeMillis { ParkourService.reload() })
@@ -140,11 +140,11 @@ fun parkourAdminActions() = listOf(
         }
     },
 
-    MinestomAdminAction("list", ParkourPermissions.ADMIN_LIST, "Zeigt alle Parkours mit ihren Details") {
+    MinestomAdminAction("list", ParkourPermissions.ADMIN_LIST, "parkour.admin.help.list") {
         anyExecutor { sender, _ ->
             val parkours = ParkourService.parkours
             sender.sendMessage(
-                if (parkours.isEmpty()) ParkourMessages.noParkourFound() else ParkourMessages.adminParkourList(parkours)
+                if (parkours.isEmpty()) ParkourMessages.noParkourFound(sender) else ParkourMessages.adminParkourList(sender, parkours)
             )
         }
     },

@@ -64,11 +64,11 @@ val outlineItem: ItemStack = buildItem(Material.GRAY_STAINED_GLASS_PANE) {
     }
 }
 
-val previousItem: ItemStack = playerHeadOf(ParkourMenuTextures.ARROW_LEFT)
-    .named(ParkourMenuContent.previousPageName)
+fun previousItem(viewer: UUID): ItemStack = playerHeadOf(ParkourMenuTextures.ARROW_LEFT)
+    .named(ParkourMenuContent.previousPageName(viewer))
 
-val nextItem: ItemStack = playerHeadOf(ParkourMenuTextures.ARROW_RIGHT)
-    .named(ParkourMenuContent.nextPageName)
+fun nextItem(viewer: UUID): ItemStack = playerHeadOf(ParkourMenuTextures.ARROW_RIGHT)
+    .named(ParkourMenuContent.nextPageName(viewer))
 
-val backItem: ItemStack = playerHeadOf(ParkourMenuTextures.CROSS)
-    .named(ParkourMenuContent.backName)
+fun backItem(viewer: UUID): ItemStack = playerHeadOf(ParkourMenuTextures.CROSS)
+    .named(ParkourMenuContent.backName(viewer))

@@ -170,7 +170,7 @@ object ParkourService {
             return
         }
 
-        audience?.sendMessage(ParkourMessages.fell())
+        audience?.let { it.sendMessage(ParkourMessages.fell(it)) }
         audience?.let { ParkourSounds.playFailure(it) }
 
         val run = generator?.let {
@@ -237,7 +237,7 @@ object ParkourService {
         val newHighscore = isNewHighscore(storedHighscore, run.jumps)
 
         if (newHighscore) {
-            audience?.sendMessage(ParkourMessages.newHighscore(run.jumps))
+            audience?.let { it.sendMessage(ParkourMessages.newHighscore(it, run.jumps)) }
         }
 
         try {

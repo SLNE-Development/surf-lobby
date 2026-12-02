@@ -1,6 +1,8 @@
 package dev.slne.surf.lobby.core.client.parkour.menu
 
 import dev.slne.surf.lobby.api.parkour.model.ParkourStats
+import dev.slne.surf.lobby.core.client.i18n.translate
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import dev.slne.surf.lobby.core.client.parkour.service.ParkourStatsService
 import dev.slne.surf.lobby.core.client.parkour.service.ParkourTextureService
 import java.util.*
@@ -21,16 +23,22 @@ val ParkourStats.playerName: String?
     get() = ParkourTextureService.name(playerUuid)
 
 /**
- * The label the leaderboard shows for this sorting.
+ * The translation key of the label the leaderboard shows for this sorting (a plain text).
  */
-val ParkourLeaderboardSortType.label: String
+val ParkourLeaderboardSortType.labelKey: String
     get() = when (this) {
-        ParkourLeaderboardSortType.HIGHSCORE -> "Highscore"
-        ParkourLeaderboardSortType.MOST_JUMPS -> "Meiste Gesamtsprünge"
-        ParkourLeaderboardSortType.LEAST_JUMPS -> "Wenigste Gesamtsprünge"
-        ParkourLeaderboardSortType.MOST_TRIES -> "Meiste Versuche"
-        ParkourLeaderboardSortType.LEAST_TRIES -> "Wenigste Versuche"
+        ParkourLeaderboardSortType.HIGHSCORE -> "parkour.sort.highscore"
+        ParkourLeaderboardSortType.MOST_JUMPS -> "parkour.sort.most-jumps"
+        ParkourLeaderboardSortType.LEAST_JUMPS -> "parkour.sort.least-jumps"
+        ParkourLeaderboardSortType.MOST_TRIES -> "parkour.sort.most-tries"
+        ParkourLeaderboardSortType.LEAST_TRIES -> "parkour.sort.least-tries"
     }
+
+/**
+ * The label the leaderboard shows for this sorting, in the language of [viewer].
+ */
+fun ParkourLeaderboardSortType.label(viewer: UUID): String =
+    PlainTextComponentSerializer.plainText().serialize(translate(viewer, labelKey))
 
 /**
  * Ranks every player with cached stats by [sortType] and keeps only those whose name contains
