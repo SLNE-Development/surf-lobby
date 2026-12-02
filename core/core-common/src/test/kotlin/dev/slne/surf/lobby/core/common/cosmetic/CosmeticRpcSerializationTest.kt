@@ -89,6 +89,7 @@ class CosmeticRpcSerializationTest {
         listOf<GrantResult>(
             GrantResult.Granted(CosmeticUnlock("grapple", null, UnlockSource.GRANT, null, NOW)),
             GrantResult.NotGrantable("cat", null, UnlockType.FREE),
+            GrantResult.WrongSlot("grapple", CosmeticSlot.GADGET, CosmeticSlot.TROPHY),
         ).forEach { assertRoundTrip(it) }
 
         listOf<PurchaseResult>(

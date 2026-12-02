@@ -71,17 +71,27 @@ interface CosmeticRpcService {
     /**
      * Grants [cosmeticId] (or its variant [variantKey]) to [playerUuid] with [source]. Idempotent:
      * an existing unlock is returned as [GrantResult.AlreadyOwned]. FREE and PREMIUM entries are
-     * [GrantResult.NotGrantable]. Granting a variant does not grant the base cosmetic.
+     * [GrantResult.NotGrantable]. Granting a variant does not grant the base cosmetic. With
+     * [requiredSlot] the cosmetic must belong to that slot, otherwise [GrantResult.WrongSlot]
+     * (trophy commands pass [CosmeticSlot.TROPHY]). Checks in
+     * [GrantRules][dev.slne.surf.lobby.core.common.cosmetic.validation.GrantRules].
      */
-    suspend fun grant(playerUuid: UUID, cosmeticId: String, variantKey: String?, source: UnlockSource): GrantResult
+    suspend fun grant(
+        playerUuid: UUID,
+        cosmeticId: String,
+        variantKey: String?,
+        source: UnlockSource,
+        requiredSlot: CosmeticSlot?,
+    ): GrantResult
 
     /**
      * With [variantKey] `null`: removes the unlock of [cosmeticId] and every variant unlock of it
      * and unequips it. With [variantKey]: removes only that variant unlock and resets a style
      * selecting it to the base. Outfits are left alone (applying them skips unusable items).
-     * Returns whether an unlock was removed.
+     * With [requiredSlot] nothing is removed (`false`) unless [cosmeticId] is a known cosmetic of
+     * that slot. Returns whether an unlock was removed.
      */
-    suspend fun revoke(playerUuid: UUID, cosmeticId: String, variantKey: String?): Boolean
+    suspend fun revoke(playerUuid: UUID, cosmeticId: String, variantKey: String?, requiredSlot: CosmeticSlot?): Boolean
 
     // ---------------------------------------------------------------- purchases
 

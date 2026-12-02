@@ -13,6 +13,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.permission.CosmeticPermissions
 import dev.slne.surf.lobby.core.client.cosmetic.service.ActionCheck
 import dev.slne.surf.lobby.core.client.cosmetic.service.CosmeticActions
 import dev.slne.surf.lobby.core.client.cosmetic.service.CosmeticGrantService
+import dev.slne.surf.lobby.core.client.cosmetic.service.TrophyCheck
 import dev.slne.surf.lobby.minestom.command.MinestomAdminAction
 import dev.slne.surf.lobby.minestom.command.anyExecutorSuspend
 import dev.slne.surf.lobby.minestom.command.playerExecutorSuspend
@@ -143,7 +144,7 @@ fun trophyAdminActions() = listOf(
             val trophyId = args.get<String>("trophy")
             if (!checkTrophy(trophyId, sender::sendMessage)) return@anyExecutorSuspend
 
-            val result = CosmeticGrantService.grant(target.uuid, trophyId)
+            val result = CosmeticGrantService.grant(target.uuid, trophyId, requiredSlot = CosmeticSlot.TROPHY)
             sender.sendMessage(CosmeticMessages.grantResult(result, target.name, displayName(trophyId, null)))
         }
     },
@@ -162,22 +163,32 @@ fun trophyAdminActions() = listOf(
             val trophyId = args.get<String>("trophy")
             if (!checkTrophy(trophyId, sender::sendMessage)) return@anyExecutorSuspend
 
-            val removed = CosmeticGrantService.revoke(target.uuid, trophyId)
+            val removed = CosmeticGrantService.revoke(target.uuid, trophyId, requiredSlot = CosmeticSlot.TROPHY)
             sender.sendMessage(CosmeticMessages.revokeResult(removed, target.name, displayName(trophyId, null)))
         }
     },
 )
 
 /**
- * Rejects ids that are known but not trophies. Unknown ids pass (the catalog of this server may
- * be outdated; the microservice answers `UnknownCosmetic`).
+ * Accepts only trophies of this server's catalog ([CosmeticGrantService.trophyCheck]); the
+ * microservice checks the slot again against its own catalog.
  */
-private fun checkTrophy(cosmeticId: String, send: (Component) -> Unit): Boolean {
-    val cosmetic = CosmeticCatalog[cosmeticId] ?: return true
-    if (cosmetic.slot == CosmeticSlot.TROPHY) return true
-    send(CosmeticMessages.notATrophy(cosmeticId))
-    return false
-}
+private fun checkTrophy(cosmeticId: String, send: (Component) -> Unit): Boolean =
+    when (CosmeticGrantService.trophyCheck(CosmeticCatalog[cosmeticId])) {
+        TrophyCheck.TROPHY -> true
+        TrophyCheck.UNKNOWN -> {
+            send(
+                if (CosmeticCatalog.isLoaded) CosmeticMessages.unknownCosmetic(cosmeticId)
+                else CosmeticMessages.error(CosmeticMessages.CATALOG_NOT_LOADED)
+            )
+            false
+        }
+
+        TrophyCheck.NOT_A_TROPHY -> {
+            send(CosmeticMessages.notATrophy(cosmeticId))
+            false
+        }
+    }
 
 private fun displayName(cosmeticId: String, variantKey: String?): String {
     val cosmetic = CosmeticCatalog[cosmeticId] ?: return if (variantKey == null) cosmeticId else "$cosmeticId ($variantKey)"

@@ -10,6 +10,7 @@ import dev.slne.surf.lobby.core.common.cosmetic.purchase.PurchaseRules
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.PurchaseState
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.*
 import dev.slne.surf.lobby.core.common.cosmetic.validation.CosmeticRules
+import dev.slne.surf.lobby.core.common.cosmetic.validation.GrantRules
 import dev.slne.surf.lobby.microservice.cosmetic.db.repository.*
 import java.time.Duration
 import java.util.*
@@ -125,21 +126,23 @@ object CosmeticRpcServiceImpl : CosmeticRpcService {
         cosmeticId: String,
         variantKey: String?,
         source: UnlockSource,
+        requiredSlot: CosmeticSlot?,
     ): GrantResult {
-        val cosmetic = findCosmetic(cosmeticId) ?: return GrantResult.UnknownCosmetic(cosmeticId)
-        val unlockType = if (variantKey == null) {
-            cosmetic.unlockType
-        } else {
-            (cosmetic.variant(variantKey) ?: return GrantResult.UnknownVariant(cosmeticId, variantKey)).unlockType
-        }
-        if (unlockType.ownedWithoutUnlock) return GrantResult.NotGrantable(cosmeticId, variantKey, unlockType)
+        GrantRules.check(cosmeticId, findCosmetic(cosmeticId), variantKey, requiredSlot)?.let { return it }
 
         val (unlock, new) = CosmeticUnlockRepository.grant(playerUuid, cosmeticId, variantKey, source)
         return if (new) GrantResult.Granted(unlock) else GrantResult.AlreadyOwned(unlock)
     }
 
-    override suspend fun revoke(playerUuid: UUID, cosmeticId: String, variantKey: String?): Boolean =
-        CosmeticUnlockRepository.revoke(playerUuid, cosmeticId, variantKey)
+    override suspend fun revoke(
+        playerUuid: UUID,
+        cosmeticId: String,
+        variantKey: String?,
+        requiredSlot: CosmeticSlot?,
+    ): Boolean {
+        if (requiredSlot != null && !GrantRules.mayRevoke(findCosmetic(cosmeticId), requiredSlot)) return false
+        return CosmeticUnlockRepository.revoke(playerUuid, cosmeticId, variantKey)
+    }
 
     // ---------------------------------------------------------------- purchases
 

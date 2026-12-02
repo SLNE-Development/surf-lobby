@@ -3,6 +3,7 @@ package dev.slne.surf.lobby.core.client.cosmetic.message
 import dev.slne.surf.api.core.messages.adventure.buildText
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticRarity
+import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticVariant
 import dev.slne.surf.lobby.api.cosmetic.result.EquipResult
 import dev.slne.surf.lobby.api.cosmetic.result.GrantResult
@@ -206,6 +207,9 @@ object CosmeticMessages {
         is GrantResult.AlreadyOwned -> error("$playerName besitzt $name bereits.")
         is GrantResult.UnknownCosmetic -> error("Den Gegenstand ${result.cosmeticId} gibt es nicht.")
         is GrantResult.UnknownVariant -> error("Die Variante ${result.variantKey} von ${result.cosmeticId} gibt es nicht.")
+        is GrantResult.WrongSlot ->
+            if (result.requiredSlot == CosmeticSlot.TROPHY) notATrophy(result.cosmeticId)
+            else error("$name gehört nicht in diesen Platz.")
         is GrantResult.NotGrantable -> error("$name ist ${if (result.unlockType.name == "FREE") "kostenlos" else "ein Premium-Gegenstand"} und kann nicht vergeben werden.")
     }
 
