@@ -9,6 +9,7 @@ import dev.slne.surf.lobby.core.client.parkour.config.ParkourConfig
 import dev.slne.surf.lobby.core.client.parkour.config.ParkourConfigManager
 import dev.slne.surf.lobby.core.client.parkour.message.ParkourMessages
 import dev.slne.surf.lobby.core.client.parkour.model.Parkour
+import dev.slne.surf.lobby.core.client.parkour.model.ParkourReservations
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.ParkourLocation
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.ParkourRegion
 import dev.slne.surf.lobby.core.client.parkour.model.isNewHighscore
@@ -34,6 +35,9 @@ object ParkourService {
     @Volatile
     var parkours: List<Parkour> = emptyList()
         private set
+
+    /** Which parkour every running or starting player is claimed by. */
+    private val reservations = ParkourReservations<Parkour>()
 
     /**
      * Builds the parkours from the config. Entries that cannot be read (unknown world, malformed
@@ -68,13 +72,34 @@ object ParkourService {
         return loadParkours()
     }
 
-    /** Ends every running parkour run, counting it as a fall. */
+    /**
+     * Ends every running parkour run, counting it as a fall. Runs that are still starting are
+     * cancelled; their start removes what it built.
+     */
     fun endAllRuns() {
         for (parkour in parkours) {
             for (player in parkour.players.toList()) {
                 triggerFailure(player)
             }
         }
+
+        reservations.clear()
+    }
+
+    /**
+     * Takes every running player out of their parkour and removes their blocks right away, without
+     * storing the runs (server shutdown).
+     */
+    fun abortAllRuns() {
+        for (parkour in parkours) {
+            for (player in parkour.players.toList()) {
+                if (parkour.preExit(player)) {
+                    parkour.exit(player, reservations)
+                }
+            }
+        }
+
+        reservations.clear()
     }
 
     /** Creates a parkour, starts offering it right away and writes it to `parkours.yml`. */
@@ -104,14 +129,20 @@ object ParkourService {
 
     /** Starts [parkour] for the player identified by [playerUuid]. */
     suspend fun start(playerUuid: UUID, parkour: Parkour): ParkourStartResult =
-        parkour.start(playerUuid) { getParkourByPlayer(it)?.toInfo() }
+        parkour.start(playerUuid, reservations)
 
     /**
      * Ends the run of the player identified by [playerUuid] as a fall: takes them back to the
      * respawn, removes their blocks, stores the run and tells them about a new highscore.
      */
     fun triggerFailure(playerUuid: UUID) {
-        val parkour = getParkourByPlayer(playerUuid) ?: return
+        val parkour = getParkourByPlayer(playerUuid) ?: run {
+            // Still starting: cancelling the claim makes the start remove what it built.
+            if (reservations.holder(playerUuid)?.let { playerUuid !in it.waitPlease } == true) {
+                reservations.cancel(playerUuid)
+            }
+            return
+        }
         val generator = parkour.getGenerator(playerUuid)
         val audience = ParkourPlatform.audience(playerUuid)
         val playerName = ParkourPlatform.playerName(playerUuid)
@@ -131,7 +162,7 @@ object ParkourService {
 
         ParkourPlatform.launch {
             try {
-                parkour.exit(playerUuid)
+                parkour.exit(playerUuid, reservations)
             } catch (e: Exception) {
                 log.atWarning().withCause(e).log("Failed to remove the parkour blocks of %s", playerUuid)
             }

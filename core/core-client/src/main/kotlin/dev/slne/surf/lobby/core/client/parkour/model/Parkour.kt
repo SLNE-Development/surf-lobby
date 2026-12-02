@@ -43,41 +43,63 @@ class Parkour(
     /**
      * Starts a run for [player]: builds their first blocks and puts them onto the first one.
      *
-     * [isInAnyParkour] tells whether the player already runs a parkour (this or another one).
+     * The player is claimed in [reservations] (shared by all parkours) before anything suspends and
+     * stays claimed until [exit]. If the claim was cancelled or the player left while the blocks
+     * were being built, the blocks are removed again and the start fails.
      */
-    suspend fun start(player: UUID, isInAnyParkour: (UUID) -> ParkourInfo?): ParkourStartResult {
-        isInAnyParkour(player)?.let { return ParkourStartResult.AlreadyInParkour(it) }
-
+    suspend fun start(player: UUID, reservations: ParkourReservations<Parkour>): ParkourStartResult {
         if (player in waitPlease) {
             return ParkourStartResult.StillResetting
         }
 
-        if (ParkourPlatform.audience(player) == null) {
-            return ParkourStartResult.PlayerNotOnline
-        }
-
-        val generator = ParkourGenerator(player, this, randomBlockMaterial())
-        if (generators.putIfAbsent(player, generator) != null) {
-            return ParkourStartResult.AlreadyInParkour(toInfo())
+        reservations.reserve(player, this)?.let { holder ->
+            return if (player in holder.waitPlease) {
+                ParkourStartResult.StillResetting
+            } else {
+                ParkourStartResult.AlreadyInParkour(holder.toInfo())
+            }
         }
 
         var running = false
 
         try {
-            running = generator.start()
+            if (ParkourPlatform.audience(player) == null) {
+                return ParkourStartResult.PlayerNotOnline
+            }
+
+            val generator = ParkourGenerator(player, this, randomBlockMaterial())
+            if (generators.putIfAbsent(player, generator) != null) {
+                return ParkourStartResult.AlreadyInParkour(toInfo())
+            }
+
+            var started = false
+            try {
+                started = generator.start()
+
+                // The player may have quit (or the parkours were reloaded) while the blocks were built.
+                if (started && (!reservations.isHeldBy(player, this) || ParkourPlatform.audience(player) == null)) {
+                    started = false
+                    return ParkourStartResult.PlayerNotOnline
+                }
+            } finally {
+                if (!started) {
+                    generators.remove(player, generator)
+                    generator.stop()
+                }
+            }
+
+            if (!started) {
+                return ParkourStartResult.NoFreeSpot
+            }
+
+            players.add(player)
+            running = true
+            return ParkourStartResult.Started(toInfo())
         } finally {
             if (!running) {
-                generators.remove(player, generator)
-                generator.stop()
+                reservations.release(player, this)
             }
         }
-
-        if (!running) {
-            return ParkourStartResult.NoFreeSpot
-        }
-
-        players.add(player)
-        return ParkourStartResult.Started(toInfo())
     }
 
     fun getGenerator(player: UUID) = generators[player]
@@ -85,10 +107,10 @@ class Parkour(
     fun getCurrentIndex(player: UUID) = getGenerator(player)?.currentIndex ?: 0
 
     /**
-     * Removes the blocks of [player]'s run. [player] may start again afterwards, even if removing
-     * the blocks failed.
+     * Removes the blocks of [player]'s run and releases their claim in [reservations]. [player] may
+     * start again afterwards, even if removing the blocks failed.
      */
-    fun exit(player: UUID) {
+    fun exit(player: UUID, reservations: ParkourReservations<Parkour>) {
         try {
             val generator = generators[player] ?: return
 
@@ -99,6 +121,7 @@ class Parkour(
             }
         } finally {
             waitPlease.remove(player)
+            reservations.release(player, this)
         }
     }
 

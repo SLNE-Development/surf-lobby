@@ -4,11 +4,14 @@ import dev.slne.surf.lobby.core.client.parkour.model.geometry.ParkourLocation
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.ParkourRegion
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.ParkourVector
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.*
 
 class ParkourExitTest {
+
+    private val reservations = ParkourReservations<Parkour>()
 
     private val parkour = Parkour(
         uuid = UUID.randomUUID(),
@@ -24,7 +27,7 @@ class ParkourExitTest {
         val player = UUID.randomUUID()
         parkour.waitPlease.add(player)
 
-        parkour.exit(player)
+        parkour.exit(player, reservations)
 
         assertFalse(player in parkour.waitPlease)
     }
@@ -36,9 +39,20 @@ class ParkourExitTest {
         parkour.waitPlease.add(leaving)
         parkour.waitPlease.add(waiting)
 
-        parkour.exit(leaving)
+        parkour.exit(leaving, reservations)
 
         assertTrue(waiting in parkour.waitPlease)
+    }
+
+    @Test
+    fun `releases the claim of the player who left`() {
+        val player = UUID.randomUUID()
+        reservations.reserve(player, parkour)
+        parkour.waitPlease.add(player)
+
+        parkour.exit(player, reservations)
+
+        assertNull(reservations.holder(player))
     }
 
     @Test
