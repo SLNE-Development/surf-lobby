@@ -137,8 +137,11 @@ search, active players, `/parkour`). Fixes during the port:
 - Menus support several parkours (the overview lists them when more than one exists).
 - `waitPlease` is always cleared (try/finally).
 - Skins: heads use the stored texture when present (no hardcoded skin).
-- The Minestom world lookup no longer depends on a tag that nobody sets: a parkour's `world` is
-  matched against the lobby instance's dimension/key; the lobby instance is the single instance.
+- World lookup: surf-minestom-lobby creates exactly one instance (before plugins load) and sets
+  `Tag.String("surf_lobby_world_key")` to `surf:<database-key>` (default `surf:lobby`); this is a
+  documented contract also used by surf-jumppad/surf-teleporter. The lobby instance is the instance
+  carrying that tag; a parkour's `world` matches the tag's full key or its value (`lobby`). The
+  dimension (`surf:space_lobby`) is not used for identification.
 - Double jump and elytra boost stay blocked while in parkour.
 
 Data: tables `parkour_runs(id, parkour_uuid, player_uuid, run_jumps, run_time)` and
