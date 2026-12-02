@@ -7,13 +7,11 @@ import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.api.cosmetic.model.Outfit
 import dev.slne.surf.lobby.api.cosmetic.model.OwnedTrophy
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
-import dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticListeners
 import dev.slne.surf.lobby.core.client.cosmetic.menu.CosmeticMenuTexts
 import dev.slne.surf.lobby.core.client.cosmetic.menu.MenuInputs
 import dev.slne.surf.lobby.core.client.cosmetic.menu.MenuPaging
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
-import dev.slne.surf.lobby.core.client.cosmetic.rpc.cosmeticRpcService
 import dev.slne.surf.lobby.core.client.cosmetic.service.CosmeticOutfitService
 import dev.slne.surf.lobby.core.client.cosmetic.service.OutfitApplication
 import dev.slne.surf.lobby.core.client.cosmetic.service.OutfitApplyResult
