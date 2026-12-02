@@ -17,6 +17,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.rpc.cosmeticRpcService
 import dev.slne.surf.lobby.core.client.currency.Funken
 import dev.slne.surf.lobby.core.client.feature.CoreFeature
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.PurchaseStart
+import dev.slne.surf.lobby.core.common.cosmetic.rpc.PurchaseUpdateResult
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.toRejectedPurchaseResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -96,6 +97,8 @@ object CosmeticPurchaseService {
         val purchase = (start as PurchaseStart.Started).purchase
 
         return withContext(NonCancellable) {
+            // The transaction this flow attached; failPurchase only fails the purchase if it still is.
+            var attachedTransactionId: UUID? = null
             val outcome = try {
                 val execution = TransactionUser.byUuid(playerUuid).withPendingWithdrawalDecision(
                     amount = Funken.toAmount(purchase.price),
@@ -103,6 +106,7 @@ object CosmeticPurchaseService {
                     additionalData = transactionData(cosmeticId, variantKey, purchaseId),
                 ) { transactionId ->
                     val attach = cosmeticRpcService.attachPurchaseTransaction(purchaseId, transactionId)
+                    if (attach is PurchaseUpdateResult.Updated) attachedTransactionId = transactionId
                     PurchaseOutcomes.decision(PurchaseOutcomes.attachOutcome(attach))
                 }
                 PurchaseOutcomes.of(execution, cosmeticId, variantKey, purchase.price)
@@ -114,7 +118,7 @@ object CosmeticPurchaseService {
                 PurchaseOutcome(PurchaseResult.Failed(cosmeticId, variantKey), PurchaseFollowUp.FAIL)
             }
 
-            followUp(purchaseId, outcome.followUp)
+            followUp(purchaseId, attachedTransactionId, outcome.followUp)
             afterPurchase(playerUuid, outcome.result)
             outcome.result
         }
@@ -139,11 +143,22 @@ object CosmeticPurchaseService {
         add(TransactionData.of(DATA_PURCHASE, purchaseId.toString()))
     }
 
-    private suspend fun followUp(purchaseId: UUID, followUp: PurchaseFollowUp) {
+    /**
+     * Completes or fails the purchase. A fail names [transactionId] (the one this flow attached, or
+     * `null`); if the row holds another one (an attach whose answer was lost) the fail is refused
+     * and the recovery job settles the purchase from surf-core's view of that transaction.
+     */
+    private suspend fun followUp(purchaseId: UUID, transactionId: UUID?, followUp: PurchaseFollowUp) {
         try {
             when (followUp) {
                 PurchaseFollowUp.COMPLETE -> cosmeticRpcService.completePurchase(purchaseId)
-                PurchaseFollowUp.FAIL -> cosmeticRpcService.failPurchase(purchaseId)
+                PurchaseFollowUp.FAIL -> {
+                    val result = cosmeticRpcService.failPurchase(purchaseId, transactionId)
+                    if (result is PurchaseUpdateResult.TransactionMismatch) {
+                        log.atWarning().log("Purchase %s has another transaction; left to the recovery job", purchaseId)
+                    }
+                }
+
                 PurchaseFollowUp.RECOVER -> log.atWarning().log("Purchase %s left to the recovery job", purchaseId)
             }
         } catch (e: CancellationException) {

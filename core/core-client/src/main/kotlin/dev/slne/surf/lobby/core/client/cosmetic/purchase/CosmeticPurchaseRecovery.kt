@@ -78,7 +78,8 @@ object CosmeticPurchaseRecovery {
         val transaction = purchase.transactionId?.let { Transaction.byIdentifier(it) }
         when (PurchaseOutcomes.recovery(purchase, transaction?.state)) {
             RecoveryAction.COMPLETE -> cosmeticRpcService.completePurchase(purchase.purchaseId)
-            RecoveryAction.FAIL -> cosmeticRpcService.failPurchase(purchase.purchaseId)
+            // Only if the transaction is still the one of the snapshot (see PurchaseOutcomes.recovery).
+            RecoveryAction.FAIL -> cosmeticRpcService.failPurchase(purchase.purchaseId, purchase.transactionId)
             RecoveryAction.WAIT -> return false
         }
         if (CosmeticPlayerCache.isCached(purchase.playerUuid)) CosmeticPlayerCache.refresh(purchase.playerUuid)

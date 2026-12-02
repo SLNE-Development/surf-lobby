@@ -107,6 +107,8 @@ class CosmeticRpcSerializationTest {
             PurchaseUpdateResult.Updated(purchase),
             PurchaseUpdateResult.UnknownPurchase(UUID.randomUUID()),
             PurchaseUpdateResult.AlreadyOwned(purchase.copy(transactionId = null, leaseUntil = null)),
+            PurchaseUpdateResult.Leased(purchase.copy(transactionId = null)),
+            PurchaseUpdateResult.TransactionMismatch(purchase),
         ).forEach { assertRoundTrip(it) }
 
         listOf<StyleResult>(

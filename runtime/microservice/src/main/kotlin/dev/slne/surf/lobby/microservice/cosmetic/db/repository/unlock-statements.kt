@@ -5,6 +5,7 @@ import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.TextColumnType
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.and
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.eq
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.deleteWhere
+import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.insertIgnore
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.selectAll
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.transactions.TransactionManager
@@ -17,9 +18,7 @@ import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticVariantUnlockT
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
-import java.time.Instant
 import java.time.OffsetDateTime
-import java.time.ZoneOffset
 import java.util.*
 
 /*
@@ -40,9 +39,18 @@ internal suspend fun lockPlayerUnlocks(playerUuid: UUID) {
         ?.toList()
 }
 
-internal fun nowUtc(): OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC)
-
-internal fun Instant.toUtc(): OffsetDateTime = atOffset(ZoneOffset.UTC)
+/**
+ * `CURRENT_TIMESTAMP` of the database (the start of the current transaction). Every stored
+ * timestamp and every comparison with one uses this clock, so instances with skewed JVM clocks
+ * agree on ages and leases.
+ */
+internal suspend fun databaseNow(): OffsetDateTime =
+    checkNotNull(
+        TransactionManager.current()
+            .exec("SELECT CURRENT_TIMESTAMP") { it.get(0, OffsetDateTime::class.java) }
+            ?.toList()
+            ?.singleOrNull()
+    ) { "The database returned no CURRENT_TIMESTAMP" }
 
 internal fun ResultRow.toBaseUnlock() = CosmeticUnlock(
     cosmeticId = this[CosmeticUnlockTable.cosmeticId],
@@ -89,14 +97,13 @@ internal suspend fun insertUnlockIfMissing(
     source: UnlockSource,
     purchaseId: UUID?,
 ): Pair<CosmeticUnlock, Boolean> {
-    val now = nowUtc()
     val inserted = if (variantKey == null) {
         CosmeticUnlockTable.insertIgnore {
             it[this.playerUuid] = playerUuid
             it[this.cosmeticId] = cosmeticId
             it[this.unlockSource] = source
             it[this.purchaseId] = purchaseId
-            it[this.unlockedAt] = now
+            it[this.unlockedAt] = CurrentTimestampWithTimeZone
         }.insertedCount > 0
     } else {
         CosmeticVariantUnlockTable.insertIgnore {
@@ -105,7 +112,7 @@ internal suspend fun insertUnlockIfMissing(
             it[this.variantKey] = variantKey
             it[this.unlockSource] = source
             it[this.purchaseId] = purchaseId
-            it[this.unlockedAt] = now
+            it[this.unlockedAt] = CurrentTimestampWithTimeZone
         }.insertedCount > 0
     }
     val unlock = checkNotNull(selectUnlock(playerUuid, cosmeticId, variantKey)) {

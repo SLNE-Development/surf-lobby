@@ -2,6 +2,7 @@ package dev.slne.surf.lobby.microservice.cosmetic.db.repository
 
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.and
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.eq
+import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.deleteWhere
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.selectAll
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
@@ -69,7 +70,7 @@ object CosmeticPlayerRepository {
                 it[this.playerUuid] = playerUuid
                 it[this.slot] = slot
                 it[this.cosmeticId] = cosmeticId
-                it[this.equippedAt] = nowUtc()
+                it[this.equippedAt] = CurrentTimestampWithTimeZone
             }
         }
     }

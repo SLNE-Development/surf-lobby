@@ -43,6 +43,7 @@ class PurchaseOutcomesTest {
         assertEquals(AttachOutcome.REJECTED, PurchaseOutcomes.attachOutcome(PurchaseUpdateResult.NotPending(purchase)))
         assertEquals(AttachOutcome.REJECTED, PurchaseOutcomes.attachOutcome(PurchaseUpdateResult.TransactionMismatch(purchase)))
         assertEquals(AttachOutcome.REJECTED, PurchaseOutcomes.attachOutcome(PurchaseUpdateResult.UnknownPurchase(purchase.purchaseId)))
+        assertEquals(AttachOutcome.REJECTED, PurchaseOutcomes.attachOutcome(PurchaseUpdateResult.Leased(purchase)))
 
         assertTrue(PurchaseOutcomes.decision(AttachOutcome.ATTACHED) is PendingExecutionDecision.Commit)
         assertTrue(PurchaseOutcomes.decision(AttachOutcome.ALREADY_OWNED) is PendingExecutionDecision.Rollback)

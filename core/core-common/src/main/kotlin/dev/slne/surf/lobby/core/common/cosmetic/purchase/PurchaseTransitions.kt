@@ -21,16 +21,17 @@ enum class PurchaseAction {
  * The purchase state machine, free of any database access.
  *
  * ```
- * PENDING --ATTACH_TRANSACTION--> PENDING   (only without a transaction or with the same one)
+ * PENDING --ATTACH_TRANSACTION--> PENDING   (not leased; only without a transaction or with the same one)
  * PENDING --COMPLETE------------> COMPLETED (only with an attached transaction)
- * PENDING --FAIL----------------> FAILED
+ * PENDING --FAIL----------------> FAILED    (only if the attached transaction is the expected one)
  * COMPLETED, FAILED: final
  * ```
  *
  * The microservice executes every transition as one conditional
- * `UPDATE … WHERE purchase_id = ? AND state = 'PENDING' [AND …]` whose condition matches
- * [isAllowed]; when no row was updated, [rejection] explains why. That keeps concurrent lobby
- * servers and several microservice instances safe without locks.
+ * `UPDATE … WHERE purchase_id = ? AND state = 'PENDING' [AND …]` (attach: on the row locked
+ * `FOR UPDATE`) whose condition matches [check]; when no row was updated, [check] on the current
+ * row explains why. Times ([check]'s `now`, leases, `created_at`) always come from the database
+ * clock, never from the JVM of a lobby server or microservice instance.
  */
 object PurchaseTransitions {
     /** Minimum age of a [PurchaseState.PENDING] purchase before the recovery job claims it. */
@@ -48,31 +49,48 @@ object PurchaseTransitions {
     }
 
     /**
-     * Whether [action] may be applied to [purchase]. [transactionId] is the id to attach and only
-     * used for [PurchaseAction.ATTACH_TRANSACTION]; attaching the same id again is allowed
-     * (idempotent).
+     * Why [action] may not be applied to the purchase [purchaseId] whose current row is
+     * [purchase] (`null` if it does not exist) at [now], or `null` if it may.
+     *
+     * [transactionId] is, for [PurchaseAction.ATTACH_TRANSACTION], the id to attach (attaching
+     * the same id again is allowed: idempotent) and, for [PurchaseAction.FAIL], the transaction the
+     * caller expects to be attached (`null`: none). [PurchaseAction.COMPLETE] ignores it.
+     *
+     * - no row: [PurchaseUpdateResult.UnknownPurchase]
+     * - not PENDING: [PurchaseUpdateResult.NotPending]
+     * - attach while the recovery job holds the lease: [PurchaseUpdateResult.Leased]
+     * - attach of another transaction, complete without one, fail with another one than expected:
+     *   [PurchaseUpdateResult.TransactionMismatch]
      */
-    fun isAllowed(purchase: CosmeticPurchase, action: PurchaseAction, transactionId: UUID? = null): Boolean {
-        if (target(purchase.state, action) == null) return false
-        return when (action) {
-            PurchaseAction.ATTACH_TRANSACTION -> purchase.transactionId == null || purchase.transactionId == transactionId
-            PurchaseAction.COMPLETE -> purchase.transactionId != null
-            PurchaseAction.FAIL -> true
+    fun check(
+        purchaseId: UUID,
+        purchase: CosmeticPurchase?,
+        action: PurchaseAction,
+        transactionId: UUID?,
+        now: Instant,
+    ): PurchaseUpdateResult? = when {
+        purchase == null -> PurchaseUpdateResult.UnknownPurchase(purchaseId)
+        target(purchase.state, action) == null -> PurchaseUpdateResult.NotPending(purchase)
+        else -> when (action) {
+            PurchaseAction.ATTACH_TRANSACTION -> when {
+                isLeased(purchase, now) -> PurchaseUpdateResult.Leased(purchase)
+                purchase.transactionId != null && purchase.transactionId != transactionId ->
+                    PurchaseUpdateResult.TransactionMismatch(purchase)
+
+                else -> null
+            }
+
+            PurchaseAction.COMPLETE ->
+                if (purchase.transactionId == null) PurchaseUpdateResult.TransactionMismatch(purchase) else null
+
+            PurchaseAction.FAIL ->
+                if (purchase.transactionId != transactionId) PurchaseUpdateResult.TransactionMismatch(purchase) else null
         }
     }
 
-    /**
-     * Why [action] was not applied to the purchase [purchaseId], given its current row [purchase]
-     * (`null` if it does not exist). Only meaningful when [isAllowed] is `false`.
-     */
-    fun rejection(purchaseId: UUID, purchase: CosmeticPurchase?, action: PurchaseAction): PurchaseUpdateResult = when {
-        purchase == null -> PurchaseUpdateResult.UnknownPurchase(purchaseId)
-        purchase.state != PurchaseState.PENDING -> PurchaseUpdateResult.NotPending(purchase)
-        else -> when (action) {
-            PurchaseAction.ATTACH_TRANSACTION, PurchaseAction.COMPLETE -> PurchaseUpdateResult.TransactionMismatch(purchase)
-            PurchaseAction.FAIL -> PurchaseUpdateResult.NotPending(purchase)
-        }
-    }
+    /** Whether one lobby server's recovery job holds the lease on [purchase] at [now]. */
+    fun isLeased(purchase: CosmeticPurchase, now: Instant): Boolean =
+        purchase.leaseUntil != null && purchase.leaseUntil.isAfter(now)
 
     /**
      * Whether the recovery job may claim [purchase] at [now]: still pending, older than
@@ -81,5 +99,5 @@ object PurchaseTransitions {
     fun isStale(purchase: CosmeticPurchase, now: Instant): Boolean =
         purchase.state == PurchaseState.PENDING &&
                 !purchase.createdAt.isAfter(now.minus(STALE_AFTER)) &&
-                (purchase.leaseUntil == null || !purchase.leaseUntil.isAfter(now))
+                !isLeased(purchase, now)
 }

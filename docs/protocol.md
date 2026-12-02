@@ -118,21 +118,24 @@ or sealed types; nothing needs registering in `LobbySerializerModule`.
 | `grant(playerUuid, cosmeticId, variantKey?, source)` | `GrantResult` | idempotent (`AlreadyOwned`); FREE/PREMIUM entries are `NotGrantable` |
 | `revoke(playerUuid, cosmeticId, variantKey?)` | `Boolean` | base: also the variant unlocks and the equipped row; variant: resets styles selecting it |
 | `createPurchase(purchaseId, playerUuid, cosmeticId, variantKey?)` | `PurchaseStart` | stores PENDING with the catalog price, checks in `PurchaseRules`; the insert is `ON CONFLICT DO NOTHING` against the partial unique index `cosmetic_purchase_pending_uq`, so of two concurrent purchases of the same entry the second answers `AlreadyPending` |
-| `attachPurchaseTransaction(purchaseId, transactionId)` | `PurchaseUpdateResult` | locks the purchase row and the player (advisory lock), inserts the unlock, then stores the transaction, all in one DB transaction; `AlreadyOwned` (nothing changed) unless the unlock now belongs to this purchase; state stays PENDING; idempotent for the same transaction |
+| `attachPurchaseTransaction(purchaseId, transactionId)` | `PurchaseUpdateResult` | locks the purchase row and the player (advisory lock), inserts the unlock, then stores the transaction, all in one DB transaction; `Leased` while `lease_until` is after the database's `now()` (the recovery job owns it); `AlreadyOwned` (nothing changed) unless the unlock now belongs to this purchase; state stays PENDING; idempotent for the same transaction |
 | `completePurchase(purchaseId)` | `PurchaseUpdateResult` | PENDING with a transaction to COMPLETED, lease cleared |
-| `failPurchase(purchaseId)` | `PurchaseUpdateResult` | PENDING to FAILED, removes the unlocks with this `purchase_id`, unequips if the base unlock went |
-| `claimStalePurchases(limit, leaseSeconds)` | `List<CosmeticPurchase>` | PENDING for over 2 min and not leased; `FOR UPDATE SKIP LOCKED`; limit capped at 100, lease 10 to 3600 s |
+| `failPurchase(purchaseId, expectedTransactionId?)` | `PurchaseUpdateResult` | PENDING to FAILED only if `transaction_id IS NOT DISTINCT FROM expectedTransactionId` (else `TransactionMismatch`, nothing changed); removes the unlocks with this `purchase_id`, unequips if the base unlock went |
+| `claimStalePurchases(limit, leaseSeconds)` | `List<CosmeticPurchase>` | PENDING for over 2 min and not leased, by the database clock; `FOR UPDATE SKIP LOCKED`; limit capped at 100, lease 10 to 3600 s |
 | `saveOutfit(playerUuid, position, name, items, maxOutfits)` | `OutfitSaveResult` | `position in 0 until maxOutfits` (3, or 9 with `surf.lobby.cosmetic.outfits.premium`); no EMOTE, one item per slot; ownership not required |
 | `deleteOutfit(playerUuid, position)` | `Boolean` | |
 | `findTrophies(playerUuid)` | `List<OwnedTrophy>` | unlocks of TROPHY cosmetics, oldest first, with `equipped` |
 
-Purchase state machine (`PurchaseTransitions`): `PENDING -attach-> PENDING`,
-`PENDING -complete-> COMPLETED` (needs an attached transaction), `PENDING -fail-> FAILED`;
-COMPLETED and FAILED are final. Every transition is one
+Purchase state machine (`PurchaseTransitions`): `PENDING -attach-> PENDING` (not while leased),
+`PENDING -complete-> COMPLETED` (needs an attached transaction), `PENDING -fail-> FAILED` (only
+with the expected transaction); COMPLETED and FAILED are final. Every transition is one
 `UPDATE … WHERE purchase_id = ? AND state = 'PENDING' …`; when no row changed the result says why
-(`UnknownPurchase`, `NotPending`, `TransactionMismatch`). Attach additionally answers
+(`UnknownPurchase`, `NotPending`, `TransactionMismatch`, `Leased`). Attach additionally answers
 `AlreadyOwned` when the player obtained the entry another way after the purchase was created; the
-lobby then rolls the reservation back and calls `failPurchase`.
+lobby then rolls the reservation back and calls `failPurchase`. `created_at`, `updated_at`,
+`lease_until` and every comparison with them (staleness, lease, sale window of `createPurchase`)
+use the database clock (`CURRENT_TIMESTAMP`), never the JVM clock of a lobby server or
+microservice instance.
 
 Redis:
 
@@ -177,9 +180,15 @@ Client lazy `cosmeticRpcService` (`core.client.cosmetic.rpc`). Everything is dri
   `AlreadyPending` at once); `createPurchase` → `TransactionUser.withPendingWithdrawalDecision`
   on currency `funken` with additional data `cosmetic`, `variant` (variants only) and `purchase`
   (purchase id); inside it `attachPurchaseTransaction` (Commit only on `Updated`) → `completePurchase`
-  on `Completed`, `failPurchase` on `ReservationFailed` / `RolledBack` / a thrown block; commit or
-  rollback failures are left to the recovery job. The Funken step runs non-cancellable.
+  on `Completed`, `failPurchase(purchaseId, <the transaction it attached, or null>)` on
+  `ReservationFailed` / `RolledBack` / a thrown block (a `TransactionMismatch` answer leaves it to
+  the recovery job); commit or rollback failures are left to the recovery job. The Funken step runs
+  non-cancellable.
 - **Recovery** (`CosmeticPurchaseRecovery`, every lobby server with the `transaction` feature, every minute):
   `claimStalePurchases(50, 120)` → `Transaction.byIdentifier(transactionId)`: COMMITTED →
   `completePurchase`; ROLLED_BACK, EXPIRED, no transaction id or unknown transaction →
-  `failPurchase`; PENDING → retried after the lease (120 s) expired.
+  `failPurchase(purchaseId, <transaction id of the claimed snapshot>)`; PENDING → retried after
+  the lease (120 s) expired. While the lease runs no lobby server can attach a transaction
+  (`Leased`, it rolls its reservation back), and a transaction attached just before the claim makes
+  the fail answer `TransactionMismatch`, so the recovery never fails a purchase whose Funken are
+  being committed.

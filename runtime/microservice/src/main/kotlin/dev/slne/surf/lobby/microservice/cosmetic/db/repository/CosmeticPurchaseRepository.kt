@@ -6,11 +6,13 @@ import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.SortOrder
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.and
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.eq
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.inList
+import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.isNotDistinctFrom
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.isNotNull
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.isNull
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.lessEq
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.or
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
+import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.deleteWhere
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.insertIgnore
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.select
@@ -32,18 +34,24 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import java.time.Duration
+import java.time.Instant
 import java.util.*
 
 /**
  * Purchases and their state machine ([PurchaseTransitions]). Every transition is a conditional
  * `UPDATE … WHERE purchase_id = ? AND state = 'PENDING' …`, so concurrent callers (several lobby
  * servers, several microservice instances) cannot apply two transitions to the same purchase.
+ * Every timestamp and lease comparison uses the database clock (`CURRENT_TIMESTAMP`), never the
+ * JVM clock of an instance.
  */
 object CosmeticPurchaseRepository {
     /** [createPurchase] retries when the purchase it conflicted with was settled in between. */
     private const val CREATE_ATTEMPTS = 3
 
     suspend fun findPurchase(purchaseId: UUID): CosmeticPurchase? = suspendTransaction { selectPurchase(purchaseId) }
+
+    /** The current time of the database clock (the one every purchase timestamp and lease uses). */
+    suspend fun currentTime(): Instant = suspendTransaction { databaseNow().toInstant() }
 
     /** Id of a PENDING purchase of the same entry by the player, or `null`. */
     suspend fun findPendingPurchaseId(playerUuid: UUID, cosmeticId: String, variantKey: String?): UUID? =
@@ -55,6 +63,8 @@ object CosmeticPurchaseRepository {
      * another PENDING purchase of the same entry by the player (the partial unique index
      * `cosmetic_purchase_pending_uq`, [PurchaseStart.AlreadyPending]); the index makes the second
      * of two concurrent purchases fail here even though both passed the earlier checks.
+     * `created_at` / `updated_at` are set by the database clock; [PurchaseStart.Started] carries
+     * the stored row.
      */
     suspend fun createPurchase(purchase: CosmeticPurchase): PurchaseStart = suspendTransaction {
         repeat(CREATE_ATTEMPTS) {
@@ -66,11 +76,11 @@ object CosmeticPurchaseRepository {
                 it[this.price] = purchase.price
                 it[this.transactionId] = null
                 it[this.state] = PurchaseState.PENDING
-                it[this.createdAt] = purchase.createdAt.toUtc()
-                it[this.updatedAt] = purchase.updatedAt.toUtc()
+                it[this.createdAt] = CurrentTimestampWithTimeZone
+                it[this.updatedAt] = CurrentTimestampWithTimeZone
                 it[this.leaseUntil] = null
             }.insertedCount > 0
-            if (inserted) return@suspendTransaction PurchaseStart.Started(purchase)
+            if (inserted) return@suspendTransaction PurchaseStart.Started(checkNotNull(selectPurchase(purchase.purchaseId)))
 
             if (selectPurchase(purchase.purchaseId) != null) {
                 return@suspendTransaction PurchaseStart.DuplicatePurchaseId(purchase.purchaseId, purchase.cosmeticId, purchase.variantKey)
@@ -91,12 +101,16 @@ object CosmeticPurchaseRepository {
      * serialized by [lockPlayerUnlocks], and the unlock is inserted *before* the transaction is
      * stored, so an unlock this purchase did not insert (another purchase, a grant, a playtime
      * claim, committed or still running) always answers `AlreadyOwned` and nothing changes.
+     *
+     * Refused with [PurchaseUpdateResult.Leased] while `lease_until` is after the database's
+     * `now()`: the recovery job that holds the lease may be failing the purchase from a snapshot
+     * without a transaction.
      */
     suspend fun attachTransaction(purchaseId: UUID, transactionId: UUID): PurchaseUpdateResult = suspendTransaction {
         val current = selectPurchase(purchaseId, lock = true)
-        if (current == null || !PurchaseTransitions.isAllowed(current, PurchaseAction.ATTACH_TRANSACTION, transactionId)) {
-            return@suspendTransaction PurchaseTransitions.rejection(purchaseId, current, PurchaseAction.ATTACH_TRANSACTION)
-        }
+        PurchaseTransitions.check(purchaseId, current, PurchaseAction.ATTACH_TRANSACTION, transactionId, databaseNow().toInstant())
+            ?.let { return@suspendTransaction it }
+        checkNotNull(current)
 
         lockPlayerUnlocks(current.playerUuid)
         val (unlock, _) = grantPurchase(current)
@@ -109,7 +123,7 @@ object CosmeticPurchaseRepository {
                     (CosmeticPurchaseTable.transactionId.isNull() or (CosmeticPurchaseTable.transactionId eq transactionId))
         }) {
             it[CosmeticPurchaseTable.transactionId] = transactionId
-            it[CosmeticPurchaseTable.updatedAt] = nowUtc()
+            it[CosmeticPurchaseTable.updatedAt] = CurrentTimestampWithTimeZone
         }
         // The row is locked and was checked above; anything else must roll the unlock back.
         check(updated == 1) { "Purchase $purchaseId changed while it was locked" }
@@ -124,11 +138,11 @@ object CosmeticPurchaseRepository {
         }) {
             it[CosmeticPurchaseTable.state] = PurchaseState.COMPLETED
             it[CosmeticPurchaseTable.leaseUntil] = null
-            it[CosmeticPurchaseTable.updatedAt] = nowUtc()
+            it[CosmeticPurchaseTable.updatedAt] = CurrentTimestampWithTimeZone
         }
         val purchase = selectPurchase(purchaseId)
         if (updated == 0 || purchase == null) {
-            return@suspendTransaction PurchaseTransitions.rejection(purchaseId, purchase, PurchaseAction.COMPLETE)
+            return@suspendTransaction rejection(purchaseId, purchase, PurchaseAction.COMPLETE, null)
         }
 
         lockPlayerUnlocks(purchase.playerUuid)
@@ -137,18 +151,22 @@ object CosmeticPurchaseRepository {
     }
 
     /**
-     * PENDING -> FAILED; removes every unlock granted by the purchase and unequips the cosmetic if
-     * its base unlock was removed.
+     * PENDING -> FAILED if the attached transaction is [expectedTransactionId]
+     * (`transaction_id IS NOT DISTINCT FROM ?`); removes every unlock granted by the purchase and
+     * unequips the cosmetic if its base unlock was removed. Another attached transaction answers
+     * [PurchaseUpdateResult.TransactionMismatch] and changes nothing.
      */
-    suspend fun failPurchase(purchaseId: UUID): PurchaseUpdateResult = suspendTransaction {
-        val updated = CosmeticPurchaseTable.update({ pending(purchaseId) }) {
+    suspend fun failPurchase(purchaseId: UUID, expectedTransactionId: UUID?): PurchaseUpdateResult = suspendTransaction {
+        val updated = CosmeticPurchaseTable.update({
+            pending(purchaseId) and transactionIs(expectedTransactionId)
+        }) {
             it[CosmeticPurchaseTable.state] = PurchaseState.FAILED
             it[CosmeticPurchaseTable.leaseUntil] = null
-            it[CosmeticPurchaseTable.updatedAt] = nowUtc()
+            it[CosmeticPurchaseTable.updatedAt] = CurrentTimestampWithTimeZone
         }
         val purchase = selectPurchase(purchaseId)
         if (updated == 0 || purchase == null) {
-            return@suspendTransaction PurchaseTransitions.rejection(purchaseId, purchase, PurchaseAction.FAIL)
+            return@suspendTransaction rejection(purchaseId, purchase, PurchaseAction.FAIL, expectedTransactionId)
         }
 
         lockPlayerUnlocks(purchase.playerUuid)
@@ -162,10 +180,11 @@ object CosmeticPurchaseRepository {
     /**
      * Claims at most [limit] stale purchases (see [PurchaseTransitions.isStale]) for [lease]:
      * the rows are locked with `FOR UPDATE SKIP LOCKED`, so concurrent claims never return the
-     * same purchase, and `lease_until` is set so later claims skip them until the lease expires.
+     * same purchase, and `lease_until` is set so later claims skip them until the lease expires
+     * (and [attachTransaction] refuses them meanwhile). Age and lease use the database clock.
      */
     suspend fun claimStalePurchases(limit: Int, lease: Duration): List<CosmeticPurchase> = suspendTransaction {
-        val now = nowUtc()
+        val now = databaseNow()
         val candidates = CosmeticPurchaseTable.selectAll()
             .where {
                 (CosmeticPurchaseTable.state eq PurchaseState.PENDING) and
@@ -192,6 +211,25 @@ object CosmeticPurchaseRepository {
 
 private fun pending(purchaseId: UUID): Op<Boolean> =
     (CosmeticPurchaseTable.purchaseId eq purchaseId) and (CosmeticPurchaseTable.state eq PurchaseState.PENDING)
+
+/** `transaction_id IS NOT DISTINCT FROM [transactionId]`. */
+private fun transactionIs(transactionId: UUID?): Op<Boolean> =
+    if (transactionId == null) CosmeticPurchaseTable.transactionId.isNull()
+    else CosmeticPurchaseTable.transactionId isNotDistinctFrom transactionId
+
+/**
+ * Why the conditional update of [action] changed no row, judged on the row read afterwards.
+ * Falls back to [PurchaseUpdateResult.NotPending] / [PurchaseUpdateResult.TransactionMismatch]
+ * if the row changed back in between (it cannot: final states are final).
+ */
+private suspend fun rejection(
+    purchaseId: UUID,
+    purchase: CosmeticPurchase?,
+    action: PurchaseAction,
+    transactionId: UUID?,
+): PurchaseUpdateResult =
+    PurchaseTransitions.check(purchaseId, purchase, action, transactionId, databaseNow().toInstant())
+        ?: PurchaseUpdateResult.TransactionMismatch(checkNotNull(purchase))
 
 /**
  * Grants the purchased entry with the purchase id, unless the player has an unlock already.

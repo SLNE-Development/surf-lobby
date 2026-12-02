@@ -29,10 +29,19 @@ sealed interface PurchaseUpdateResult {
 
     /**
      * Attach: another transaction is already attached. Complete: no transaction is attached yet.
-     * Nothing changed.
+     * Fail: the attached transaction is not the expected one (a lobby server attached one after
+     * the recovery job looked at the purchase). Nothing changed.
      */
     @Serializable
     data class TransactionMismatch(val purchase: CosmeticPurchase) : PurchaseUpdateResult
+
+    /**
+     * Attach only: the recovery job of a lobby server holds the lease on the purchase
+     * ([CosmeticPurchase.leaseUntil] is in the future) and may fail it any moment. Nothing changed;
+     * the lobby rolls the reservation back.
+     */
+    @Serializable
+    data class Leased(val purchase: CosmeticPurchase) : PurchaseUpdateResult
 
     /**
      * Attach only: the player obtained the entry another way after the purchase was created.

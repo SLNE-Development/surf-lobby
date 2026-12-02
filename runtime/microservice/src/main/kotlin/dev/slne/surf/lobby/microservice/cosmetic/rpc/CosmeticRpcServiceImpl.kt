@@ -12,7 +12,6 @@ import dev.slne.surf.lobby.core.common.cosmetic.rpc.*
 import dev.slne.surf.lobby.core.common.cosmetic.validation.CosmeticRules
 import dev.slne.surf.lobby.microservice.cosmetic.db.repository.*
 import java.time.Duration
-import java.time.Instant
 import java.util.*
 
 private val log = logger()
@@ -157,7 +156,8 @@ object CosmeticRpcServiceImpl : CosmeticRpcService {
                     CosmeticUnlockRepository.findUnlock(playerUuid, cosmeticId, variantKey) != null,
             pendingPurchaseId = CosmeticPurchaseRepository.findPendingPurchaseId(playerUuid, cosmeticId, variantKey),
         )
-        val now = Instant.now()
+        // The sale window is judged by the database clock, like every purchase timestamp.
+        val now = CosmeticPurchaseRepository.currentTime()
         PurchaseRules.check(cosmeticId, cosmetic, variantKey, now, context)?.let { return it }
 
         val purchase = CosmeticPurchase(
@@ -179,8 +179,8 @@ object CosmeticRpcServiceImpl : CosmeticRpcService {
     override suspend fun completePurchase(purchaseId: UUID): PurchaseUpdateResult =
         CosmeticPurchaseRepository.completePurchase(purchaseId)
 
-    override suspend fun failPurchase(purchaseId: UUID): PurchaseUpdateResult =
-        CosmeticPurchaseRepository.failPurchase(purchaseId)
+    override suspend fun failPurchase(purchaseId: UUID, expectedTransactionId: UUID?): PurchaseUpdateResult =
+        CosmeticPurchaseRepository.failPurchase(purchaseId, expectedTransactionId)
 
     override suspend fun claimStalePurchases(limit: Int, leaseSeconds: Int): List<CosmeticPurchase> {
         if (limit <= 0) return emptyList()

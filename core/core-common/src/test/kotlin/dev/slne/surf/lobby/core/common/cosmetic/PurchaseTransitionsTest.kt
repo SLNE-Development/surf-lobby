@@ -41,28 +41,73 @@ class PurchaseTransitionsTest {
         }
     }
 
+    private fun check(purchase: CosmeticPurchase?, action: PurchaseAction, transactionId: UUID? = null) =
+        PurchaseTransitions.check(purchaseId, purchase, action, transactionId, NOW)
+
     @Test
     fun `attach is idempotent for the same transaction only`() {
-        assertTrue(PurchaseTransitions.isAllowed(purchase(), PurchaseAction.ATTACH_TRANSACTION, transactionId))
-        assertTrue(PurchaseTransitions.isAllowed(purchase(transactionId = transactionId), PurchaseAction.ATTACH_TRANSACTION, transactionId))
-        assertFalse(PurchaseTransitions.isAllowed(purchase(transactionId = UUID.randomUUID()), PurchaseAction.ATTACH_TRANSACTION, transactionId))
+        assertNull(check(purchase(), PurchaseAction.ATTACH_TRANSACTION, transactionId))
+        assertNull(check(purchase(transactionId = transactionId), PurchaseAction.ATTACH_TRANSACTION, transactionId))
+        val other = purchase(transactionId = UUID.randomUUID())
+        assertEquals(PurchaseUpdateResult.TransactionMismatch(other), check(other, PurchaseAction.ATTACH_TRANSACTION, transactionId))
     }
 
     @Test
-    fun `complete needs an attached transaction while fail does not`() {
-        assertFalse(PurchaseTransitions.isAllowed(purchase(), PurchaseAction.COMPLETE))
-        assertTrue(PurchaseTransitions.isAllowed(purchase(transactionId = transactionId), PurchaseAction.COMPLETE))
-        assertTrue(PurchaseTransitions.isAllowed(purchase(), PurchaseAction.FAIL))
-        assertFalse(PurchaseTransitions.isAllowed(purchase(PurchaseState.COMPLETED, transactionId), PurchaseAction.FAIL))
+    fun `attach is refused while the recovery job holds the lease`() {
+        val leased = purchase(ageSeconds = 600, leaseUntilOffsetSeconds = 30)
+        assertEquals(PurchaseUpdateResult.Leased(leased), check(leased, PurchaseAction.ATTACH_TRANSACTION, transactionId))
+        // Also the same transaction again: the recovery job may be failing it from its snapshot.
+        val leasedWithTransaction = leased.copy(transactionId = transactionId)
+        assertEquals(
+            PurchaseUpdateResult.Leased(leasedWithTransaction),
+            check(leasedWithTransaction, PurchaseAction.ATTACH_TRANSACTION, transactionId),
+        )
+        // An expired lease does not block.
+        assertNull(check(purchase(ageSeconds = 600, leaseUntilOffsetSeconds = 0), PurchaseAction.ATTACH_TRANSACTION, transactionId))
+        assertNull(check(purchase(ageSeconds = 600, leaseUntilOffsetSeconds = -5), PurchaseAction.ATTACH_TRANSACTION, transactionId))
+    }
+
+    @Test
+    fun `complete needs an attached transaction`() {
+        val pending = purchase()
+        assertEquals(PurchaseUpdateResult.TransactionMismatch(pending), check(pending, PurchaseAction.COMPLETE))
+        assertNull(check(purchase(transactionId = transactionId), PurchaseAction.COMPLETE))
+        // A lease does not keep a committed purchase from completing.
+        assertNull(check(purchase(transactionId = transactionId, leaseUntilOffsetSeconds = 60), PurchaseAction.COMPLETE))
+    }
+
+    @Test
+    fun `fail only applies to the expected transaction`() {
+        assertNull(check(purchase(), PurchaseAction.FAIL, null))
+        assertNull(check(purchase(transactionId = transactionId), PurchaseAction.FAIL, transactionId))
+        assertNull(check(purchase(transactionId = transactionId, leaseUntilOffsetSeconds = 60), PurchaseAction.FAIL, transactionId))
+
+        // The recovery snapshot had no transaction, a lobby server attached one since.
+        val attachedSince = purchase(transactionId = transactionId)
+        assertEquals(PurchaseUpdateResult.TransactionMismatch(attachedSince), check(attachedSince, PurchaseAction.FAIL, null))
+        // The live flow expects its transaction, the row has none (its attach never arrived).
+        val none = purchase()
+        assertEquals(PurchaseUpdateResult.TransactionMismatch(none), check(none, PurchaseAction.FAIL, transactionId))
+        val other = purchase(transactionId = UUID.randomUUID())
+        assertEquals(PurchaseUpdateResult.TransactionMismatch(other), check(other, PurchaseAction.FAIL, transactionId))
     }
 
     @Test
     fun `rejections explain why nothing changed`() {
-        assertEquals(PurchaseUpdateResult.UnknownPurchase(purchaseId), PurchaseTransitions.rejection(purchaseId, null, PurchaseAction.COMPLETE))
+        assertEquals(PurchaseUpdateResult.UnknownPurchase(purchaseId), check(null, PurchaseAction.COMPLETE))
         val completed = purchase(PurchaseState.COMPLETED, transactionId)
-        assertEquals(PurchaseUpdateResult.NotPending(completed), PurchaseTransitions.rejection(purchaseId, completed, PurchaseAction.FAIL))
-        val pending = purchase()
-        assertEquals(PurchaseUpdateResult.TransactionMismatch(pending), PurchaseTransitions.rejection(purchaseId, pending, PurchaseAction.COMPLETE))
+        for (action in PurchaseAction.entries) {
+            assertEquals(PurchaseUpdateResult.NotPending(completed), check(completed, action, transactionId), action.name)
+        }
+        val failed = purchase(PurchaseState.FAILED)
+        assertEquals(PurchaseUpdateResult.NotPending(failed), check(failed, PurchaseAction.FAIL, null))
+    }
+
+    @Test
+    fun `a lease is held while it lies in the future`() {
+        assertTrue(PurchaseTransitions.isLeased(purchase(leaseUntilOffsetSeconds = 1), NOW))
+        assertFalse(PurchaseTransitions.isLeased(purchase(leaseUntilOffsetSeconds = 0), NOW))
+        assertFalse(PurchaseTransitions.isLeased(purchase(), NOW))
     }
 
     @Test

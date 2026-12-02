@@ -328,9 +328,9 @@ the microservice.
 | `price` | `bigint` | no | (catalog price at creation) |
 | `transaction_id` | `uuid` | yes | (surf-core transaction id, once attached) |
 | `state` | `varchar(16)` | no | |
-| `created_at` | `timestamptz` | no | `CURRENT_TIMESTAMP` |
-| `updated_at` | `timestamptz` | no | `CURRENT_TIMESTAMP` |
-| `lease_until` | `timestamptz` | yes | (recovery lease) |
+| `created_at` | `timestamptz` | no | `CURRENT_TIMESTAMP` (always the database clock) |
+| `updated_at` | `timestamptz` | no | `CURRENT_TIMESTAMP` (set to it on every change) |
+| `lease_until` | `timestamptz` | yes | (recovery lease, `CURRENT_TIMESTAMP` + lease; no transaction may be attached before it passed) |
 
 - `PRIMARY KEY (purchase_id)` — `cosmetic_purchase_pk`
 - `cosmetic_purchase_state_check`: `enum(state, PurchaseState)`
@@ -351,7 +351,8 @@ the microservice.
   mirrors it in its Drizzle schema (a unique expression index with a `where` clause).
 
 Every state change is `UPDATE … WHERE purchase_id = ? AND state = 'PENDING' …`; COMPLETED and
-FAILED rows never change again.
+FAILED rows never change again. FAILED additionally requires
+`transaction_id IS NOT DISTINCT FROM <expected transaction>`.
 
 Every statement sequence that writes a player's unlocks (attach, complete, fail, grant, revoke,
 playtime claim) first takes the transaction-level advisory lock

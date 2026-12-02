@@ -17,7 +17,7 @@ enum class AttachOutcome {
     /** The player obtained the entry another way meanwhile. Roll back. */
     ALREADY_OWNED,
 
-    /** The purchase is gone, final or has another transaction. Roll back. */
+    /** The purchase is gone, final, has another transaction or is leased by the recovery job. Roll back. */
     REJECTED,
 }
 
@@ -55,6 +55,7 @@ object PurchaseOutcomes {
         is PurchaseUpdateResult.UnknownPurchase,
         is PurchaseUpdateResult.NotPending,
         is PurchaseUpdateResult.TransactionMismatch,
+        is PurchaseUpdateResult.Leased,
             -> AttachOutcome.REJECTED
     }
 
@@ -110,6 +111,10 @@ object PurchaseOutcomes {
     /**
      * What the recovery job does with the stale [purchase] whose transaction is in
      * [transactionState] (`null`: no transaction attached, or surf-core does not know it).
+     *
+     * [RecoveryAction.FAIL] is executed as `failPurchase(purchaseId, purchase.transactionId)`: if a
+     * lobby server attached a transaction after the claim (the snapshot has none), the fail is
+     * refused instead of failing a purchase that may be committed right now.
      */
     fun recovery(purchase: CosmeticPurchase, transactionState: TransactionState?): RecoveryAction {
         if (purchase.state != PurchaseState.PENDING) return RecoveryAction.WAIT

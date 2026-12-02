@@ -97,6 +97,9 @@ interface CosmeticRpcService {
      * Step 2, called inside the surf-core pending-withdrawal decision: stores
      * [transactionId] and grants ownership (source PURCHASE, with the purchase id) in the same
      * database transaction. The state stays PENDING. Idempotent for the same [transactionId].
+     * Refused with [PurchaseUpdateResult.Leased] while the recovery job holds the lease (it may
+     * be failing the purchase), with [PurchaseUpdateResult.AlreadyOwned] if the player owns the
+     * entry through anything but this purchase.
      */
     suspend fun attachPurchaseTransaction(purchaseId: UUID, transactionId: UUID): PurchaseUpdateResult
 
@@ -109,13 +112,20 @@ interface CosmeticRpcService {
     /**
      * Step 3b, when the Funken were not committed: PENDING -> FAILED, removes every unlock granted
      * by this purchase and unequips the cosmetic if its base unlock was removed.
+     *
+     * Only if the attached transaction is [expectedTransactionId] (`transaction_id IS NOT DISTINCT
+     * FROM ?`, `null`: none attached); otherwise [PurchaseUpdateResult.TransactionMismatch] and
+     * nothing changes. The live purchase flow passes the transaction it attached, the recovery job
+     * the one of its claimed snapshot, so recovery never fails a purchase a lobby server attached a
+     * transaction to (and may be committing) after the claim.
      */
-    suspend fun failPurchase(purchaseId: UUID): PurchaseUpdateResult
+    suspend fun failPurchase(purchaseId: UUID, expectedTransactionId: UUID?): PurchaseUpdateResult
 
     /**
      * Recovery: claims at most [limit] purchases that are PENDING for longer than two minutes and
      * not leased (or whose lease expired), oldest first, and leases them for [leaseSeconds] so no
-     * other server handles them meanwhile. Returns the claimed purchases with their new lease.
+     * other server handles them meanwhile (and no transaction can be attached meanwhile). Returns
+     * the claimed purchases with their new lease. Ages and leases use the database clock.
      */
     suspend fun claimStalePurchases(limit: Int, leaseSeconds: Int): List<CosmeticPurchase>
 
