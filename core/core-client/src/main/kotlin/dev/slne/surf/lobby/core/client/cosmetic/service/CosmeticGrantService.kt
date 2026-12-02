@@ -118,7 +118,7 @@ object CosmeticGrantService {
         val name = cosmetic?.let { c -> CosmeticMessages.displayName(c, unlock.variantKey?.let(c::variant)) } ?: unlock.cosmeticId
 
         audience.sendMessage(
-            if (cosmetic?.slot == CosmeticSlot.TROPHY) CosmeticMessages.trophyReceived(name) else CosmeticMessages.unlocked(name)
+            if (cosmetic?.slot == CosmeticSlot.TROPHY) CosmeticMessages.trophyReceived(audience, name) else CosmeticMessages.unlocked(audience, name)
         )
         CosmeticSounds.playUnlock(audience)
     }

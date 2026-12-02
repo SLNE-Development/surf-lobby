@@ -109,7 +109,7 @@ object CosmeticAccess {
                 if (CosmeticEquipService.unequipUnusable(playerUuid, slot, equipped.cosmeticId)) {
                     emptied += slot
                     CosmeticPlatform.audience(playerUuid)
-                        ?.sendMessage(CosmeticMessages.unequippedUnavailable(cosmetic?.name ?: equipped.cosmeticId))
+                        ?.let { it.sendMessage(CosmeticMessages.unequippedUnavailable(it, cosmetic?.name ?: equipped.cosmeticId)) }
                 }
             } catch (e: CancellationException) {
                 throw e

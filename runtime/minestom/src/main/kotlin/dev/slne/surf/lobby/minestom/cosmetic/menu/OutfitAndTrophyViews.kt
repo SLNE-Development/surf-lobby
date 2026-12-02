@@ -3,6 +3,7 @@ package dev.slne.surf.lobby.minestom.cosmetic.menu
 import dev.slne.surf.api.minestom.dialog.base
 import dev.slne.surf.api.minestom.dialog.dialog
 import dev.slne.surf.api.minestom.dialog.type
+import dev.slne.surf.lobby.api.cosmetic.model.CosmeticRarity
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.api.cosmetic.model.Outfit
 import dev.slne.surf.lobby.api.cosmetic.model.OwnedTrophy
@@ -15,15 +16,18 @@ import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.service.CosmeticOutfitService
 import dev.slne.surf.lobby.core.client.cosmetic.service.OutfitApplication
 import dev.slne.surf.lobby.core.client.cosmetic.service.OutfitApplyResult
+import dev.slne.surf.lobby.core.client.i18n.translate
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.OutfitSaveResult
 import dev.slne.surf.lobby.core.common.cosmetic.validation.CosmeticRules
 import me.devnatan.inventoryframework.context.RenderContext
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextColor
+import net.minestom.server.component.DataComponents
 import net.minestom.server.entity.Player
 import net.minestom.server.item.Material
 import java.util.*
 
-private fun menuTitle(text: String): Component = CosmeticMenuTexts.text(text, CosmeticMenuTexts.DARK_GRAY)
+private fun menuTitle(text: String): Component = CosmeticMenuTexts.literal(text, CosmeticMenuTexts.DARK_GRAY)
 
 // ======================================================================== outfits
 
@@ -42,7 +46,9 @@ object OutfitsView : CosmeticMenuView<OutfitsData>(3) {
     override fun defaultData(player: Player) = OutfitsData
 
     override fun title(player: Player, data: OutfitsData) = menuTitle(
-        CosmeticMenuTexts.outfitsTitle(CosmeticOutfitService.outfits(player.uuid).size, CosmeticOutfitService.maxOutfits(player.uuid))
+        CosmeticMenuTexts.outfitsTitle(
+            player.menuLanguage, CosmeticOutfitService.outfits(player.uuid).size, CosmeticOutfitService.maxOutfits(player.uuid),
+        )
     )
 
     override fun layout(data: OutfitsData) = listOf(
@@ -53,6 +59,7 @@ object OutfitsView : CosmeticMenuView<OutfitsData>(3) {
 
     override fun render(render: RenderContext, player: Player, data: OutfitsData) {
         val uuid = player.uuid
+        val language = player.menuLanguage
         val max = CosmeticOutfitService.maxOutfits(uuid)
         val state = CosmeticPlayerCache[uuid]
         val outfits = state?.outfits.orEmpty()
@@ -63,17 +70,23 @@ object OutfitsView : CosmeticMenuView<OutfitsData>(3) {
             val outfit = outfits[position]
             when {
                 position >= max -> render.button(
-                    slot, menuItem(Material.GRAY_DYE, CosmeticMenuTexts.text("Premium-Platz", CosmeticMenuTexts.GRAY), CosmeticMenuTexts.lockedOutfitLore())
+                    slot,
+                    menuItem(language, Material.GRAY_DYE, CosmeticMenuTexts.PREMIUM_SLOT, CosmeticMenuTexts.GRAY, CosmeticMenuTexts.lockedOutfitLore(language)),
                 ) { player.sendShopLink() }
 
                 outfit == null -> render.button(
-                    slot, menuItem(Material.LIME_DYE, CosmeticMenuTexts.text("+ ${CosmeticMenuTexts.NEW_OUTFIT}", CosmeticMenuTexts.GREEN), CosmeticMenuTexts.newOutfitLore())
-                ) { OutfitDialogs.save(player, position, "Outfit ${position + 1}") }
+                    slot,
+                    menuItem(language, Material.LIME_DYE, CosmeticMenuTexts.NEW_OUTFIT, CosmeticMenuTexts.GREEN, CosmeticMenuTexts.newOutfitLore(language)),
+                ) { OutfitDialogs.save(player, position, CosmeticMenuTexts.defaultOutfitName(language, position)) }
 
                 else -> {
-                    var item = menuItem(Material.ARMOR_STAND, CosmeticMenuTexts.text(outfit.name, CosmeticMenuTexts.WHITE), CosmeticMenuTexts.outfitLore(lines(outfit)))
+                    var item = menuItem(
+                        Material.ARMOR_STAND,
+                        CosmeticMenuTexts.literal(outfit.name, CosmeticMenuTexts.WHITE),
+                        CosmeticMenuTexts.outfitLore(language, lines(outfit)),
+                    )
                     if (current != null && outfit.items.isNotEmpty() && outfit.items.toSet() == current) {
-                        item = item.with(net.minestom.server.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)
+                        item = item.with(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)
                     }
                     render.button(slot, item) { click ->
                         if (click.isRightClick) OutfitDialogs.manage(player, outfit) else apply(player, outfit)
@@ -82,8 +95,8 @@ object OutfitsView : CosmeticMenuView<OutfitsData>(3) {
             }
         }
 
-        render.button(18, BACK_ITEM) { it.openForPlayer(WardrobeView::class.java, WardrobeData) }
-        render.button(22, CLOSE_ITEM) { it.closeForPlayer() }
+        render.button(18, backItem(language)) { it.openForPlayer(WardrobeView::class.java, WardrobeData) }
+        render.button(22, closeItem(language)) { it.closeForPlayer() }
     }
 
     private fun lines(outfit: Outfit): List<CosmeticMenuTexts.OutfitLine> = outfit.items.map { item ->
@@ -100,11 +113,13 @@ object OutfitsView : CosmeticMenuView<OutfitsData>(3) {
         player.launchAction {
             when (val result = CosmeticOutfitService.apply(player.uuid, outfit.position)) {
                 is OutfitApplyResult.Applied -> player.sendMessage(
-                    CosmeticMenuTexts.outfitApplied(result.outfit.name, result.skipped.map { CosmeticCatalog[it.cosmeticId]?.name ?: it.cosmeticId })
+                    CosmeticMenuTexts.outfitApplied(
+                        player.menuLanguage, result.outfit.name, result.skipped.map { CosmeticCatalog[it.cosmeticId]?.name ?: it.cosmeticId },
+                    )
                 )
 
                 is OutfitApplyResult.UnknownOutfit -> {
-                    player.sendMessage(CosmeticMessages.error("Dieses Outfit gibt es nicht mehr."))
+                    player.sendMessage(player.translate(CosmeticMessages.OUTFIT_GONE))
                     player.playFailure()
                 }
             }
@@ -118,17 +133,20 @@ internal object OutfitDialogs {
 
     private fun back(player: Player) = OutfitsView.show(player, OutfitsData)
 
-    private fun txt(text: String, color: net.kyori.adventure.text.format.TextColor = CosmeticMenuTexts.WHITE) = CosmeticMenuTexts.text(text, color)
+    /** The text of [key] in the language of [player]. */
+    private fun txt(player: Player, key: String, color: TextColor = CosmeticMenuTexts.WHITE) =
+        CosmeticMenuTexts.text(player.menuLanguage, key, color)
 
-    /** "Outfit speichern": saves what is worn at [position] under the typed name. */
-    fun save(player: Player, position: Int, initialName: String, error: String? = null) {
+    /** "Outfit speichern": saves what is worn at [position] under the typed name; [errorKey] says why the last name was rejected. */
+    fun save(player: Player, position: Int, initialName: String, errorKey: String? = null) {
         nameDialog(
-            player, CosmeticMenuTexts.OUTFIT_SAVE_TITLE, CosmeticMenuTexts.OUTFIT_SAVE_BODY, initialName, error,
+            player, CosmeticMenuTexts.plain(player.menuLanguage, CosmeticMenuTexts.OUTFIT_SAVE_TITLE), CosmeticMenuTexts.OUTFIT_SAVE_BODY,
+            initialName, errorKey,
             onInvalid = { p, raw, message -> save(p, position, raw, message) },
         ) { p, name ->
             p.launchAction(andThen = { back(p) }) {
                 val result = CosmeticOutfitService.saveCurrent(p.uuid, position, name)
-                p.sendMessage(CosmeticMessages.outfitSaveResult(result))
+                p.sendMessage(CosmeticMessages.outfitSaveResult(p, result))
                 if (result !is OutfitSaveResult.Saved) p.playFailure()
             }
         }
@@ -139,27 +157,27 @@ internal object OutfitDialogs {
         player.closeInventory()
         player.showDialog(dialog {
             base {
-                title(txt(outfit.name))
-                body { plainMessage(txt("Was möchtest du mit diesem Outfit tun?", CosmeticMenuTexts.GRAY)) }
+                title(CosmeticMenuTexts.literal(outfit.name, CosmeticMenuTexts.WHITE))
+                body { plainMessage(txt(player, CosmeticMenuTexts.OUTFIT_MANAGE_BODY, CosmeticMenuTexts.GRAY)) }
             }
             type {
                 multiAction {
                     columns(1)
                     action {
-                        label(txt(CosmeticMenuTexts.OVERWRITE))
-                        tooltip(txt("Ersetzt es durch das, was du gerade trägst.", CosmeticMenuTexts.GRAY))
+                        label(txt(player, CosmeticMenuTexts.OVERWRITE))
+                        tooltip(txt(player, CosmeticMenuTexts.OVERWRITE_TOOLTIP, CosmeticMenuTexts.GRAY))
                         action { playerCallback { p -> onMain { overwrite(p, outfit) } } }
                     }
                     action {
-                        label(txt(CosmeticMenuTexts.RENAME))
+                        label(txt(player, CosmeticMenuTexts.RENAME))
                         action { playerCallback { p -> onMain { rename(p, outfit, outfit.name) } } }
                     }
                     action {
-                        label(txt(CosmeticMenuTexts.DELETE, CosmeticMenuTexts.RED))
+                        label(txt(player, CosmeticMenuTexts.DELETE, CosmeticMenuTexts.RED))
                         action { playerCallback { p -> onMain { confirmDelete(p, outfit) } } }
                     }
                     exitAction {
-                        label(txt(CosmeticMenuTexts.CANCEL))
+                        label(txt(player, CosmeticMenuTexts.CANCEL))
                         action { playerCallback { p -> onMain { back(p) } } }
                     }
                 }
@@ -170,46 +188,48 @@ internal object OutfitDialogs {
     private fun overwrite(player: Player, outfit: Outfit) {
         player.launchAction(andThen = { back(player) }) {
             val result = CosmeticOutfitService.saveCurrent(player.uuid, outfit.position, outfit.name)
-            player.sendMessage(CosmeticMessages.outfitSaveResult(result))
+            player.sendMessage(CosmeticMessages.outfitSaveResult(player, result))
             if (result !is OutfitSaveResult.Saved) player.playFailure()
         }
     }
 
     /** Renames the outfit and keeps its items. */
-    private fun rename(player: Player, outfit: Outfit, initialName: String, error: String? = null) {
+    private fun rename(player: Player, outfit: Outfit, initialName: String, errorKey: String? = null) {
         nameDialog(
-            player, CosmeticMenuTexts.renameOutfitTitle(outfit.name), null, initialName, error,
+            player, CosmeticMenuTexts.renameOutfitTitle(player.menuLanguage, outfit.name), null, initialName, errorKey,
             onInvalid = { p, raw, message -> rename(p, outfit, raw, message) },
         ) { p, name ->
             p.launchAction(andThen = { back(p) }) {
                 val result = CosmeticOutfitService.rename(p.uuid, outfit, name)
                 if (result !is OutfitSaveResult.Saved) p.playFailure()
-                p.sendMessage(CosmeticMessages.outfitSaveResult(result))
+                p.sendMessage(CosmeticMessages.outfitSaveResult(p, result))
             }
         }
     }
 
     private fun confirmDelete(player: Player, outfit: Outfit) {
         player.showDialog(dialog {
-            base { title(txt(CosmeticMenuTexts.deleteOutfitQuestion(outfit.name))) }
+            base {
+                title(CosmeticMenuTexts.literal(CosmeticMenuTexts.deleteOutfitQuestion(player.menuLanguage, outfit.name), CosmeticMenuTexts.WHITE))
+            }
             type {
                 confirmation {
                     yes {
-                        label(txt(CosmeticMenuTexts.DELETE, CosmeticMenuTexts.RED))
+                        label(txt(player, CosmeticMenuTexts.DELETE, CosmeticMenuTexts.RED))
                         action {
                             playerCallback { p ->
                                 p.launchAction(andThen = { back(p) }) {
                                     if (CosmeticOutfitService.delete(p.uuid, outfit.position)) {
-                                        p.sendMessage(CosmeticMessages.outfitDeleted(outfit.name))
+                                        p.sendMessage(CosmeticMessages.outfitDeleted(p, outfit.name))
                                     } else {
-                                        p.sendMessage(CosmeticMessages.error("Dieses Outfit gibt es nicht mehr."))
+                                        p.sendMessage(p.translate(CosmeticMessages.OUTFIT_GONE))
                                     }
                                 }
                             }
                         }
                     }
                     no {
-                        label(txt(CosmeticMenuTexts.CANCEL))
+                        label(txt(player, CosmeticMenuTexts.CANCEL))
                         action { playerCallback { p -> onMain { back(p) } } }
                     }
                 }
@@ -218,29 +238,31 @@ internal object OutfitDialogs {
     }
 
     /**
-     * Shows a dialog with one name field (up to 24 characters). A valid name goes to [onValid],
-     * a rejected one to [onInvalid] (typed text and the reason) to show the dialog again.
+     * Shows a dialog with one name field (up to 24 characters), titled [dialogTitle], with the text
+     * of [bodyKey] and of [errorKey] (why the last name was rejected). A valid name goes to
+     * [onValid], a rejected one to [onInvalid] (typed text and the key of the reason) to show the
+     * dialog again.
      */
     private fun nameDialog(
         player: Player,
         dialogTitle: String,
-        bodyText: String?,
+        bodyKey: String?,
         initialName: String,
-        error: String?,
+        errorKey: String?,
         onInvalid: (Player, String, String) -> Unit,
         onValid: (Player, String) -> Unit,
     ) {
         player.closeInventory()
         player.showDialog(dialog {
             base {
-                title(txt(dialogTitle))
+                title(CosmeticMenuTexts.literal(dialogTitle, CosmeticMenuTexts.WHITE))
                 body {
-                    bodyText?.let { plainMessage(txt(it, CosmeticMenuTexts.GRAY)) }
-                    error?.let { plainMessage(txt(it, CosmeticMenuTexts.RED)) }
+                    bodyKey?.let { plainMessage(txt(player, it, CosmeticMenuTexts.GRAY)) }
+                    errorKey?.let { plainMessage(txt(player, it, CosmeticMenuTexts.RED)) }
                 }
                 input {
                     text(NAME_KEY) {
-                        label(txt(CosmeticMenuTexts.OUTFIT_NAME_LABEL))
+                        label(txt(player, CosmeticMenuTexts.OUTFIT_NAME_LABEL))
                         initial(initialName)
                         maxLength(CosmeticRules.OUTFIT_NAME_MAX_LENGTH)
                     }
@@ -249,21 +271,21 @@ internal object OutfitDialogs {
             type {
                 confirmation {
                     yes {
-                        label(txt(CosmeticMenuTexts.SAVE, CosmeticMenuTexts.GREEN))
+                        label(txt(player, CosmeticMenuTexts.SAVE, CosmeticMenuTexts.GREEN))
                         action {
                             customPlayerClick { view, p ->
                                 val raw = view.getText(NAME_KEY).orEmpty()
                                 onMain {
                                     when (val checked = MenuInputs.outfitName(raw)) {
                                         is MenuInputs.NameInput.Valid -> onValid(p, checked.name.orEmpty())
-                                        is MenuInputs.NameInput.Invalid -> onInvalid(p, raw, checked.message)
+                                        is MenuInputs.NameInput.Invalid -> onInvalid(p, raw, checked.messageKey)
                                     }
                                 }
                             }
                         }
                     }
                     no {
-                        label(txt(CosmeticMenuTexts.CANCEL))
+                        label(txt(player, CosmeticMenuTexts.CANCEL))
                         action { playerCallback { p -> onMain { back(p) } } }
                     }
                 }
@@ -294,7 +316,7 @@ object TrophiesView : CosmeticMenuView<TrophiesData>(4) {
     override fun defaultData(player: Player) = TrophiesData(player.uuid, player.username, true, emptyList())
 
     override fun title(player: Player, data: TrophiesData) =
-        menuTitle(CosmeticMenuTexts.trophiesTitle(data.targetName, data.own, data.trophies.size))
+        menuTitle(CosmeticMenuTexts.trophiesTitle(player.menuLanguage, data.targetName, data.own, data.trophies.size))
 
     override fun layout(data: TrophiesData) = listOf(
         "FFFFFFFFF",
@@ -304,12 +326,14 @@ object TrophiesView : CosmeticMenuView<TrophiesData>(4) {
     )
 
     override fun render(render: RenderContext, player: Player, data: TrophiesData) {
+        val language = player.menuLanguage
         val trophies = data.trophies.sortedByDescending { it.unlockedAt }
         val page = MenuPaging.clamp(data.page, trophies.size, PAGE_SIZE)
 
         if (trophies.isEmpty()) {
             render.slot(
-                22, menuItem(Material.GLASS, CosmeticMenuTexts.text(CosmeticMenuTexts.noTrophies(data.targetName, data.own), CosmeticMenuTexts.GRAY))
+                22,
+                menuItem(Material.GLASS, CosmeticMenuTexts.literal(CosmeticMenuTexts.noTrophies(language, data.targetName, data.own), CosmeticMenuTexts.GRAY)),
             )
         }
 
@@ -317,20 +341,23 @@ object TrophiesView : CosmeticMenuView<TrophiesData>(4) {
             val cosmetic = CosmeticCatalog[trophy.cosmeticId]
             val icon = cosmeticIcon(CosmeticSlot.TROPHY, cosmetic?.model, glint = trophy.equipped)
             val name = cosmetic?.name ?: trophy.cosmeticId
+            val rarity = cosmetic?.rarity ?: CosmeticRarity.COMMON
             val lore = CosmeticMenuTexts.trophyLore(
-                cosmetic?.rarity ?: dev.slne.surf.lobby.api.cosmetic.model.CosmeticRarity.COMMON,
+                language,
+                rarity,
                 cosmetic?.description.orEmpty(),
                 trophy.unlockedAt,
-                selectedBy = if (!trophy.equipped) null else if (data.own) "dir" else data.targetName,
+                selected = trophy.equipped,
+                selectedBy = if (data.own) null else data.targetName,
             )
-            render.slot(trophySlots[index], icon.named(CosmeticMenuTexts.entryName(name, cosmetic?.rarity ?: dev.slne.surf.lobby.api.cosmetic.model.CosmeticRarity.COMMON), lore))
+            render.slot(trophySlots[index], icon.named(CosmeticMenuTexts.entryName(name, rarity), lore))
         }
 
-        render.button(27, BACK_ITEM) { MinestomCosmeticMenuProvider.openWardrobe(player) }
-        render.button(31, CLOSE_ITEM) { it.closeForPlayer() }
-        if (MenuPaging.hasPrevious(page)) render.button(34, PREVIOUS_ITEM) { show(player, data.copy(page = page - 1)) }
+        render.button(27, backItem(language)) { MinestomCosmeticMenuProvider.openWardrobe(player) }
+        render.button(31, closeItem(language)) { it.closeForPlayer() }
+        if (MenuPaging.hasPrevious(page)) render.button(34, previousItem(language)) { show(player, data.copy(page = page - 1)) }
         else render.slot(34, FILLER)
-        if (MenuPaging.hasNext(page, trophies.size, PAGE_SIZE)) render.button(35, NEXT_ITEM) { show(player, data.copy(page = page + 1)) }
+        if (MenuPaging.hasNext(page, trophies.size, PAGE_SIZE)) render.button(35, nextItem(language)) { show(player, data.copy(page = page + 1)) }
         else render.slot(35, FILLER)
     }
 }

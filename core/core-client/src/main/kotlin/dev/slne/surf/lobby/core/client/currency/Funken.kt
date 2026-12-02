@@ -18,6 +18,9 @@ object Funken {
     const val PER_EURO = 100L
 
     private val germanSymbols = DecimalFormatSymbols(Locale.GERMANY)
+    private val englishSymbols = DecimalFormatSymbols(Locale.UK)
+
+    private fun symbols(language: String) = if (language == "en") englishSymbols else germanSymbols
 
     /** [funken] as euros (two decimals), e.g. `150` -> `1.50`. */
     fun toEuro(funken: Long): BigDecimal = BigDecimal.valueOf(funken).divide(BigDecimal.valueOf(PER_EURO), 2, RoundingMode.UNNECESSARY)
@@ -28,12 +31,24 @@ object Funken {
     /** [funken] as the amount sent to surf-core transactions (scale 0). */
     fun toAmount(funken: Long): BigDecimal = BigDecimal.valueOf(funken)
 
-    /** `1.500 Funken`, `1 Funke` (German grouping). */
+    /**
+     * `1.500 Funken`, `1 Funke` (German grouping). Player texts use the plural of the translation
+     * (`{price, plural, one {# Funke} other {# Funken}}`) instead.
+     */
     fun format(funken: Long): String = "${formatNumber(funken)} ${if (funken == 1L) "Funke" else "Funken"}"
 
     /** `1.500` (German grouping, no unit). */
-    fun formatNumber(funken: Long): String = DecimalFormat("#,##0", germanSymbols).format(funken)
+    fun formatNumber(funken: Long): String = formatNumber(funken, "de")
+
+    /** [funken] grouped for [language]: `1.500` (de), `1,500` (en). */
+    fun formatNumber(funken: Long, language: String): String = DecimalFormat("#,##0", symbols(language)).format(funken)
 
     /** `4,99 €` */
-    fun formatEuro(funken: Long): String = DecimalFormat("#,##0.00", germanSymbols).format(toEuro(funken)) + " €"
+    fun formatEuro(funken: Long): String = formatEuro(funken, "de")
+
+    /** `4,99 €` (de), `€4.99` (en). */
+    fun formatEuro(funken: Long, language: String): String {
+        val amount = DecimalFormat("#,##0.00", symbols(language)).format(toEuro(funken))
+        return if (language == "en") "€$amount" else "$amount €"
+    }
 }

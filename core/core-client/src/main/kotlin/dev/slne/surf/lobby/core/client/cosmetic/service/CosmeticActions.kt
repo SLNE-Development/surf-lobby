@@ -11,6 +11,8 @@ import dev.slne.surf.lobby.core.client.cosmetic.cooldown.CooldownResult
 import dev.slne.surf.lobby.core.client.cosmetic.cooldown.CosmeticCooldowns
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
 import dev.slne.surf.lobby.core.client.lobby.hook.LobbyHooks
+import dev.slne.surf.lobby.core.client.i18n.translate
+import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
 import java.util.*
 import kotlin.time.Duration
@@ -32,17 +34,18 @@ sealed interface ActionCheck {
     /** Gadgets are off while the player runs a parkour. */
     data object InParkour : ActionCheck
 
-    /** The message for the player, `null` for [Ready]. */
-    fun message(): Component? = when (this) {
+    /** The message for the player [receiver], `null` for [Ready]. */
+    fun message(receiver: Audience): Component? = when (this) {
         is Ready -> null
-        is Unknown -> CosmeticMessages.unknownEmote(input)
+        is Unknown -> CosmeticMessages.unknownEmote(receiver, input)
         is NotUsable -> CosmeticMessages.equipFailure(
+            receiver,
             CosmeticUsability.toEquipRejection(cosmetic.id, usability) ?: EquipResult.Inactive(cosmetic.id),
             cosmetic.name,
         )
 
-        is CoolingDown -> CosmeticMessages.cooldown(remaining)
-        InParkour -> CosmeticMessages.error(CosmeticMessages.DISABLED_IN_PARKOUR)
+        is CoolingDown -> CosmeticMessages.cooldown(receiver, remaining)
+        InParkour -> receiver.translate(CosmeticMessages.DISABLED_IN_PARKOUR)
     }
 }
 

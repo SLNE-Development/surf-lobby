@@ -14,6 +14,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticChangeListener
 import dev.slne.surf.lobby.core.client.cosmetic.menu.CosmeticMenuTexts
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticSounds
 import dev.slne.surf.lobby.core.client.cosmetic.purchase.CosmeticPurchaseService
+import dev.slne.surf.lobby.core.client.i18n.languageOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -60,17 +61,18 @@ internal fun ItemStack.named(name: Component, lore: List<Component> = emptyList(
 internal fun menuItem(material: Material, name: Component, lore: List<Component> = emptyList()): ItemStack =
     ItemStack.of(material).named(name, lore)
 
-internal fun menuItem(material: Material, name: String, color: TextColor = CosmeticMenuTexts.WHITE, lore: List<Component> = emptyList()) =
-    menuItem(material, CosmeticMenuTexts.text(name, color), lore)
+/** An item named with the text of [key] in [language]. */
+internal fun menuItem(language: String, material: Material, key: String, color: TextColor = CosmeticMenuTexts.WHITE, lore: List<Component> = emptyList()) =
+    menuItem(material, CosmeticMenuTexts.text(language, key, color), lore)
 
 /** The grey glass frame; no tooltip. */
 internal val FILLER: ItemStack = ItemStack.of(Material.GRAY_STAINED_GLASS_PANE)
     .with(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay(true, emptySet()))
 
-internal val BACK_ITEM = menuItem(Material.ARROW, CosmeticMenuTexts.BACK)
-internal val CLOSE_ITEM = menuItem(Material.BARRIER, CosmeticMenuTexts.CLOSE, CosmeticMenuTexts.RED)
-internal val NEXT_ITEM = menuItem(Material.SPECTRAL_ARROW, CosmeticMenuTexts.NEXT_PAGE)
-internal val PREVIOUS_ITEM = menuItem(Material.SPECTRAL_ARROW, CosmeticMenuTexts.PREVIOUS_PAGE)
+internal fun backItem(language: String) = menuItem(language, Material.ARROW, CosmeticMenuTexts.BACK)
+internal fun closeItem(language: String) = menuItem(language, Material.BARRIER, CosmeticMenuTexts.CLOSE, CosmeticMenuTexts.RED)
+internal fun nextItem(language: String) = menuItem(language, Material.SPECTRAL_ARROW, CosmeticMenuTexts.NEXT_PAGE)
+internal fun previousItem(language: String) = menuItem(language, Material.SPECTRAL_ARROW, CosmeticMenuTexts.PREVIOUS_PAGE)
 
 /** The vanilla item shown for cosmetics of [slot] without a model (and under the model otherwise). */
 internal fun fallbackMaterial(slot: CosmeticSlot): Material = when (slot) {
@@ -108,7 +110,8 @@ internal fun cosmeticIcon(slot: CosmeticSlot, model: String?, color: CosmeticCol
 internal fun balanceItem(player: Player): ItemStack {
     val balance = CosmeticPurchaseService.cachedBalance(player.uuid)
     if (balance == null) BalanceLoader.load(player)
-    return menuItem(Material.GOLD_NUGGET, CosmeticMenuTexts.balanceName(balance), CosmeticMenuTexts.balanceLore())
+    val language = languageOf(player.uuid)
+    return menuItem(Material.GOLD_NUGGET, CosmeticMenuTexts.balanceName(language, balance), CosmeticMenuTexts.balanceLore(language))
 }
 
 // ---------------------------------------------------------------------- feedback
@@ -121,7 +124,7 @@ internal fun Player.playFailure() = CosmeticSounds.playFailure(this)
 
 internal fun Player.sendShopLink() {
     playClick()
-    sendMessage(CosmeticMenuTexts.shopLinkMessage())
+    sendMessage(CosmeticMenuTexts.shopLinkMessage(languageOf(uuid)))
 }
 
 // ---------------------------------------------------------------------- threading

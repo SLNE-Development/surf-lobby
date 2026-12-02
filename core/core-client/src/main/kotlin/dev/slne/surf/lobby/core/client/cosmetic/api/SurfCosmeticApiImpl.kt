@@ -9,6 +9,7 @@ import dev.slne.surf.lobby.api.cosmetic.result.PurchaseResult
 import dev.slne.surf.lobby.core.client.cosmetic.access.CosmeticAccess
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
+import dev.slne.surf.lobby.core.client.i18n.translate
 import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.purchase.CosmeticPurchaseService
@@ -53,7 +54,7 @@ class SurfCosmeticApiImpl : SurfCosmeticApi, Services.Fallback {
         if (wardrobe != null) {
             wardrobe.openWardrobe(playerUuid)
         } else {
-            CosmeticPlatform.audience(playerUuid)?.sendMessage(CosmeticMessages.error(CosmeticMessages.WARDROBE_UNAVAILABLE))
+            CosmeticPlatform.audience(playerUuid)?.let { it.sendMessage(it.translate(CosmeticMessages.WARDROBE_UNAVAILABLE)) }
         }
     }
 
