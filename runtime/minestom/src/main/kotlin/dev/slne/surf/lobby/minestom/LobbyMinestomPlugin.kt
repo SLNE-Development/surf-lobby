@@ -5,6 +5,8 @@ import dev.slne.surf.api.minestom.extension.addListener
 import dev.slne.surf.api.minestom.plugin.SurfMinestomPlugin
 import dev.slne.surf.lobby.core.client.LobbyClient
 import dev.slne.surf.lobby.minestom.command.MinestomAdminCommand
+import dev.slne.surf.lobby.minestom.cosmetic.CosmeticMinestomFeature
+import dev.slne.surf.lobby.minestom.cosmetic.TrophyMinestomFeature
 import dev.slne.surf.lobby.minestom.lobby.LobbyMinestomFeature
 import dev.slne.surf.lobby.minestom.parkour.ParkourMinestomFeature
 import kotlinx.coroutines.CancellationException
@@ -25,6 +27,8 @@ object LobbyMinestomPlugin : SurfMinestomPlugin() {
     private val features: List<MinestomLobbyFeature> = listOf(
         LobbyMinestomFeature,
         ParkourMinestomFeature,
+        CosmeticMinestomFeature,
+        TrophyMinestomFeature,
     )
 
     /**
