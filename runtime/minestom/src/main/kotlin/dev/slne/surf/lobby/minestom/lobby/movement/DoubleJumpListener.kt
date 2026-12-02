@@ -19,6 +19,13 @@ import net.minestom.server.particle.Particle
  * [DoubleJumpTracker]). Not in creative, spectator or a parkour.
  */
 object DoubleJumpListener : EventRegistrar {
+    /**
+     * Plays a player's own double jump effect instead of the default explosion particles; returns
+     * whether it played one. Set by the cosmetic renderer (JUMP cosmetics).
+     */
+    @Volatile
+    var jumpEffect: ((Player) -> Boolean)? = null
+
     override fun register(node: EventNode<Event>) {
         node.addListener<PlayerInputEvent> { event ->
             val player = event.player
@@ -34,9 +41,11 @@ object DoubleJumpListener : EventRegistrar {
 
             val direction = player.position.direction()
             player.velocity = direction.mul(2.0).withY(1.0).blocksPerTick()
-            player.sendPacketToViewersAndSelf(
-                ParticlePacket(Particle.EXPLOSION, player.position, Vec.ZERO, 0f, 10)
-            )
+            if (jumpEffect?.invoke(player) != true) {
+                player.sendPacketToViewersAndSelf(
+                    ParticlePacket(Particle.EXPLOSION, player.position, Vec.ZERO, 0f, 10)
+                )
+            }
         }
     }
 
