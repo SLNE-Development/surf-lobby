@@ -5,6 +5,7 @@ import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
 import dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticListeners
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
+import dev.slne.surf.lobby.core.client.i18n.translate
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.service.CosmeticGrantService
 import net.minestom.server.entity.Player
@@ -38,7 +39,7 @@ object MinestomCosmeticMenuProvider : CosmeticMenuProvider {
     /** Whether the catalog and the player's data are loaded; tells the player otherwise. */
     private fun ready(player: Player): Boolean {
         if (CosmeticCatalog.isLoaded && CosmeticPlayerCache.isCached(player.uuid)) return true
-        player.sendMessage(CosmeticMessages.error(CosmeticMessages.CATALOG_NOT_LOADED))
+        player.sendMessage(player.translate(CosmeticMessages.CATALOG_NOT_LOADED))
         return false
     }
 
@@ -60,7 +61,7 @@ object MinestomCosmeticMenuProvider : CosmeticMenuProvider {
 
     override fun openTrophies(viewer: Player, targetUuid: UUID, targetName: String) {
         if (!CosmeticCatalog.isLoaded) {
-            viewer.sendMessage(CosmeticMessages.error(CosmeticMessages.CATALOG_NOT_LOADED))
+            viewer.sendMessage(viewer.translate(CosmeticMessages.CATALOG_NOT_LOADED))
             return
         }
         viewer.launchAction {

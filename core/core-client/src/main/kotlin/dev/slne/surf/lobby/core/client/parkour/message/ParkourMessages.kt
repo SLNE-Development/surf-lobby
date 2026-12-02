@@ -1,101 +1,59 @@
 package dev.slne.surf.lobby.core.client.parkour.message
 
-import dev.slne.surf.api.core.font.toSmallCaps
-import dev.slne.surf.api.core.messages.CommonComponents
 import dev.slne.surf.api.core.messages.adventure.buildText
 import dev.slne.surf.api.core.messages.pagination.Pagination
 import dev.slne.surf.lobby.api.parkour.model.ParkourStats
 import dev.slne.surf.lobby.api.parkour.result.ParkourStartResult
 import dev.slne.surf.lobby.core.client.command.CommandMessages
+import dev.slne.surf.lobby.core.client.i18n.translate
 import dev.slne.surf.lobby.core.client.parkour.model.Parkour
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.serializeLocation
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.serializeRegion
 import dev.slne.surf.lobby.core.client.parkour.util.formattedDuration
 import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.event.HoverEvent
 
 /**
- * Every chat and action bar message of the parkour feature.
+ * Every chat and action bar message of the parkour feature, rendered in the language of the
+ * receiver they are built for (texts: `i18n/parkour`).
  */
 object ParkourMessages {
 
     /** The stats overview `/parkour stats` answers with. */
-    fun personalStats(stats: ParkourStats): Component = buildText {
-        appendNewline()
-        primary("Deine Parkour-Statistiken".toSmallCaps(), TextDecoration.BOLD)
-        appendNewline()
-
-        appendNewline {
-            appendLinePrefix()
-            variableKey("Gesamte Läufe:")
-            appendSpace()
-            variableValue(stats.totalRuns)
-        }
-
-        appendNewline {
-            appendLinePrefix()
-            variableKey("Gesamte Sprünge:")
-            appendSpace()
-            variableValue(stats.totalJumps)
-        }
-
-        appendNewline {
-            appendLinePrefix()
-            variableKey("Durchschnittliche Sprünge:")
-            appendSpace()
-            variableValue(stats.averageJumps)
-            spacer(" Sprünge")
-        }
-
-        appendNewline()
-
-        appendNewline {
-            appendLinePrefix()
-            variableKey("Höchste Sprunganzahl:")
-            appendSpace()
-            variableValue(stats.highscore)
-            spacer(" Sprünge")
-        }
-    }
+    fun personalStats(receiver: Audience, stats: ParkourStats): Component = receiver.translate(
+        "parkour.stats.overview",
+        "runs" to stats.totalRuns,
+        "jumps" to stats.totalJumps,
+        "average" to stats.averageJumps,
+        "highscore" to stats.highscore,
+    )
 
     /** `/parkour stats` for a player who has never finished a run. */
-    fun noStats(): Component = buildText {
-        appendInfoPrefix()
-        info("Du hast noch keinen Parkour-Lauf abgeschlossen.")
-    }
+    fun noStats(receiver: Audience): Component = receiver.translate("parkour.stats.none")
 
     /** Page [page] of [parkours] the way `/parkour list` shows it. */
-    fun parkourList(parkours: Collection<Parkour>, page: Int): Component {
+    fun parkourList(receiver: Audience, parkours: Collection<Parkour>, page: Int): Component {
         val pagination = Pagination<Parkour> {
             title {
-                primary("Parkour Liste".toSmallCaps(), TextDecoration.BOLD)
+                append(receiver.translate("parkour.list.title"))
             }
 
             rowRenderer { parkour, _ ->
                 listOf(
-                    buildText {
-                        append(CommonComponents.EM_DASH)
-                        appendSpace()
-                        variableKey(parkour.displayName)
-                        appendSpace()
-                        spacer("(")
-                        variableValue(parkour.players.size)
-                        spacer(" Spieler)")
-                        hoverEvent(buildText {
-                            append(CommonComponents.EM_DASH)
-                            appendSpace()
-                            variableKey("Identifier:")
-                            appendSpace()
-                            variableValue(parkour.identifier)
-                            appendNewline()
-                            append(CommonComponents.EM_DASH)
-                            appendSpace()
-                            variableKey("Welt:")
-                            appendSpace()
-                            variableValue(parkour.world)
-                        })
-                    }
+                    receiver.translate(
+                        "parkour.list.entry",
+                        "name" to parkour.displayName,
+                        "players" to parkour.players.size,
+                    ).hoverEvent(
+                        HoverEvent.showText(
+                            receiver.translate(
+                                "parkour.list.entry-hover",
+                                "identifier" to parkour.identifier,
+                                "world" to parkour.world,
+                            )
+                        )
+                    )
                 )
             }
         }
@@ -104,138 +62,75 @@ object ParkourMessages {
     }
 
     /** Every detail of [parkours], for `/surflobby parkour list`. */
-    fun adminParkourList(parkours: Collection<Parkour>): Component = buildText {
-        appendInfoPrefix()
-        primary("Parkours".toSmallCaps(), TextDecoration.BOLD)
-        spacer(" (")
-        variableValue(parkours.size)
-        spacer(")")
+    fun adminParkourList(receiver: Audience, parkours: Collection<Parkour>): Component = buildText {
+        append(receiver.translate("parkour.admin.list.title", "count" to parkours.size))
 
         for (parkour in parkours) {
             appendNewline()
-            appendInfoPrefix()
-            append(CommonComponents.EM_DASH)
-            appendSpace()
-            variableKey(parkour.identifier)
-            spacer(" - ")
-            variableValue(parkour.displayName)
-            spacer(" (")
-            variableValue(parkour.players.size)
-            spacer(" Spieler)")
-            hoverEvent(buildText {
-                variableKey("UUID: ")
-                variableValue(parkour.uuid.toString())
-                appendNewline()
-                variableKey("Welt: ")
-                variableValue(parkour.world)
-                appendNewline()
-                variableKey("Bereich: ")
-                variableValue(serializeRegion(parkour.boundingBox))
-                appendNewline()
-                variableKey("Respawn: ")
-                variableValue(serializeLocation(parkour.respawnLocation))
-            })
+            append(
+                receiver.translate(
+                    "parkour.admin.list.entry",
+                    "identifier" to parkour.identifier,
+                    "name" to parkour.displayName,
+                    "players" to parkour.players.size,
+                ).hoverEvent(
+                    HoverEvent.showText(
+                        receiver.translate(
+                            "parkour.admin.list.entry-hover",
+                            "uuid" to parkour.uuid.toString(),
+                            "world" to parkour.world,
+                            "region" to serializeRegion(parkour.boundingBox),
+                            "respawn" to serializeLocation(parkour.respawnLocation),
+                        )
+                    )
+                )
+            )
         }
     }
 
-    fun noParkourFound(): Component = buildText {
-        appendErrorPrefix()
-        error("Es wurde kein Parkour gefunden.")
-    }
+    fun noParkourFound(receiver: Audience): Component = receiver.translate("parkour.general.none-found")
 
     /** The player is already running the parkour named [displayName] (`/parkour play`). */
-    fun alreadyInParkour(displayName: String): Component = buildText {
-        appendErrorPrefix()
-        error("Du bist bereits in dem Parkour ")
-        variableValue(displayName)
-        error(".")
-    }
+    fun alreadyInParkour(receiver: Audience, displayName: String): Component =
+        receiver.translate("parkour.play.already-running", "parkour" to displayName)
 
     /** The player is already running a parkour (menu). */
-    fun alreadyInAnyParkour(): Component = buildText {
-        appendErrorPrefix()
-        error("Du bist bereits in einem Parkour!")
-    }
+    fun alreadyInAnyParkour(receiver: Audience): Component = receiver.translate("parkour.play.already-running-any")
 
-    fun parkourStarted(displayName: String): Component = buildText {
-        appendSuccessPrefix()
-        success("Du hast den Parkour ")
-        variableValue(displayName)
-        success(" gestartet.")
-    }
+    fun parkourStarted(receiver: Audience, displayName: String): Component =
+        receiver.translate("parkour.play.started", "parkour" to displayName)
 
-    fun pleaseWait(): Component = buildText {
-        appendErrorPrefix()
-        error("Bitte warte einen Moment, bevor du den Parkour erneut betrittst.")
-    }
+    fun pleaseWait(receiver: Audience): Component = receiver.translate("parkour.play.please-wait")
 
-    fun noFreeSpot(): Component = buildText {
-        appendErrorPrefix()
-        error("Für den Parkour wurde gerade kein freier Platz gefunden. Bitte versuche es erneut.")
-    }
+    fun noFreeSpot(receiver: Audience): Component = receiver.translate("parkour.play.no-free-spot")
 
-    fun identifierContainsSpaces(): Component = buildText {
-        appendErrorPrefix()
-        error("Die Kennung darf keine Leerzeichen enthalten.")
-    }
+    fun identifierContainsSpaces(receiver: Audience): Component =
+        receiver.translate("parkour.admin.create.identifier-spaces")
 
-    fun identifierTaken(): Component = buildText {
-        appendErrorPrefix()
-        error("Ein Parkour mit dieser Kennung existiert bereits.")
-    }
+    fun identifierTaken(receiver: Audience): Component = receiver.translate("parkour.admin.create.identifier-taken")
 
-    fun parkourCreated(displayName: String): Component = buildText {
-        appendSuccessPrefix()
-        success("Der Parkour ")
-        variableValue(displayName)
-        success(" wurde erstellt.")
-    }
+    fun parkourCreated(receiver: Audience, displayName: String): Component =
+        receiver.translate("parkour.admin.create.created", "parkour" to displayName)
 
-    fun worldWithoutName(): Component = buildText {
-        appendErrorPrefix()
-        error("Die Welt, in der du dich befindest, hat keinen Namen.")
-    }
+    fun worldWithoutName(receiver: Audience): Component =
+        receiver.translate("parkour.admin.create.world-without-name")
 
-    fun noParkoursAvailable(): Component = buildText {
-        appendErrorPrefix()
-        error("Es sind derzeit keine Parkours verfügbar.")
-    }
+    fun noParkoursAvailable(receiver: Audience): Component = receiver.translate("parkour.play.none-available")
 
-    fun unknownParkour(identifier: String): Component = buildText {
-        appendErrorPrefix()
-        error("Der Parkour ")
-        variableValue(identifier)
-        error(" wurde nicht gefunden.")
-    }
+    fun unknownParkour(receiver: Audience, identifier: String): Component =
+        receiver.translate("parkour.play.unknown-parkour", "parkour" to identifier)
 
-    fun fell(): Component = buildText {
-        appendInfoPrefix()
-        info("Du bist runtergefallen...")
-    }
+    fun fell(receiver: Audience): Component = receiver.translate("parkour.run.fell")
 
-    fun newHighscore(jumps: Int): Component = buildText {
-        appendSuccessPrefix()
-        success("Du hast mit ")
-        variableValue(jumps)
-        success(" Sprüngen einen neuen Highscore aufgestellt.")
-    }
+    fun newHighscore(receiver: Audience, jumps: Int): Component =
+        receiver.translate("parkour.run.new-highscore", "jumps" to jumps)
 
     /** What the action bar of a running player shows. */
-    fun actionBar(jumps: Int, durationMillis: Long): Component = buildText {
-        darkSpacer("»")
-        appendSpace()
-        variableKey("Sprünge:")
-        appendSpace()
-        variableValue(jumps)
-        appendSpace()
-        spacer("|")
-        appendSpace()
-        variableKey("Zeit:")
-        appendSpace()
-        variableValue(durationMillis.formattedDuration)
-        appendSpace()
-        darkSpacer("«")
-    }
+    fun actionBar(receiver: Audience, jumps: Int, durationMillis: Long): Component = receiver.translate(
+        "parkour.run.action-bar",
+        "jumps" to jumps,
+        "time" to durationMillis.formattedDuration,
+    )
 
     /**
      * Tells [audience] how starting a parkour went. [viaCommand] selects the texts of
@@ -243,17 +138,16 @@ object ParkourMessages {
      */
     fun sendStartResult(audience: Audience, result: ParkourStartResult, viaCommand: Boolean) {
         val message = when (result) {
-            is ParkourStartResult.Started -> if (viaCommand) parkourStarted(result.parkour.displayName) else null
-            is ParkourStartResult.AlreadyInParkour ->
-                if (viaCommand) alreadyInParkour(result.parkour.displayName) else alreadyInAnyParkour()
+            is ParkourStartResult.Started ->
+                if (viaCommand) parkourStarted(audience, result.parkour.displayName) else null
 
-            ParkourStartResult.StillResetting -> pleaseWait()
-            ParkourStartResult.NoFreeSpot -> noFreeSpot()
-            ParkourStartResult.UnknownParkour -> noParkourFound()
-            ParkourStartResult.PlayerNotOnline -> buildText {
-                appendErrorPrefix()
-                error(CommandMessages.PLAYER_NOT_ONLINE)
-            }
+            is ParkourStartResult.AlreadyInParkour ->
+                if (viaCommand) alreadyInParkour(audience, result.parkour.displayName) else alreadyInAnyParkour(audience)
+
+            ParkourStartResult.StillResetting -> pleaseWait(audience)
+            ParkourStartResult.NoFreeSpot -> noFreeSpot(audience)
+            ParkourStartResult.UnknownParkour -> noParkourFound(audience)
+            ParkourStartResult.PlayerNotOnline -> audience.translate(CommandMessages.PLAYER_NOT_ONLINE)
         }
 
         message?.let(audience::sendMessage)

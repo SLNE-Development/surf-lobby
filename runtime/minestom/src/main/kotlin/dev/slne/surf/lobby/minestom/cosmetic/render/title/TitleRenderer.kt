@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.minestom.cosmetic.render.title
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.api.minestom.extension.editEntityMeta
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.core.client.cosmetic.access.ResolvedCosmetic
@@ -40,7 +41,7 @@ internal object TitleRenderer : SlotRenderer {
         hide(player, slot)
         val details = cosmetic.cosmetic.title
         val color = cosmetic.color?.toTextColor() ?: details?.color?.toTextColor() ?: NamedTextColor.WHITE
-        val text = Component.text(details?.text ?: cosmetic.displayName, color)
+        val text = Component.text(details?.text ?: cosmetic.displayName("de"), color)
         val display = textDisplay { meta ->
             meta.text = text
             meta.translation = TRANSLATION

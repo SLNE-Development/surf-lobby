@@ -26,12 +26,11 @@ import net.minestom.server.utils.Unit
  * elytra, pressing it again while gliding boosts them (with a cooldown). Landing ends the flight.
  */
 object ElytraBoostHandler {
-    private val elytraItem by lazy {
-        buildItem(Material.ELYTRA) {
-            displayName(LobbyItemContents.ElytraBoost.name)
+    /** The elytra [player] wears, named in their language. */
+    private fun elytraItem(player: Player) = buildItem(Material.ELYTRA) {
+        displayName(LobbyItemContents.ElytraBoost.name(player.uuid))
 
-            builder.set(DataComponents.UNBREAKABLE, Unit.INSTANCE)
-        }
+        builder.set(DataComponents.UNBREAKABLE, Unit.INSTANCE)
     }
 
     fun checkAndBoost(player: Player) {
@@ -54,7 +53,7 @@ object ElytraBoostHandler {
 
         ElytraBoostTracker.markBoosted(player.uuid)
 
-        WearableService.withOverlay(player, EquipmentSlot.CHESTPLATE, elytraItem, WearableService.ELYTRA_BOOST)
+        WearableService.withOverlay(player, EquipmentSlot.CHESTPLATE, elytraItem(player), WearableService.ELYTRA_BOOST)
         player.isFlyingWithElytra = true
 
         val direction = player.position.direction().normalize()

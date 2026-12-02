@@ -1,5 +1,8 @@
 package dev.slne.surf.lobby.minestom.cosmetic.menu
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.unlockHint
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.description
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticVariant
@@ -11,6 +14,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.menu.MenuFilter
 import dev.slne.surf.lobby.core.client.cosmetic.menu.MenuPaging
 import dev.slne.surf.lobby.core.client.cosmetic.menu.Progress
 import dev.slne.surf.lobby.core.client.cosmetic.menu.VariantState
+import dev.slne.surf.lobby.core.client.i18n.languageOf
 import dev.slne.surf.lobby.minestom.cosmetic.command.playEmote
 import me.devnatan.inventoryframework.context.RenderContext
 import net.kyori.adventure.text.Component
@@ -18,7 +22,10 @@ import net.minestom.server.entity.Player
 import net.minestom.server.item.Material
 import java.time.Instant
 
-private fun menuTitle(text: String): Component = CosmeticMenuTexts.text(text, CosmeticMenuTexts.DARK_GRAY)
+private fun menuTitle(text: String): Component = CosmeticMenuTexts.literal(text, CosmeticMenuTexts.DARK_GRAY)
+
+/** The language the menus of this player are shown in. */
+internal val Player.menuLanguage: String get() = languageOf(uuid)
 
 // ======================================================================== main menu
 
@@ -48,7 +55,7 @@ object WardrobeView : CosmeticMenuView<WardrobeData>(6) {
     override fun defaultData(player: Player) = WardrobeData
 
     override fun title(player: Player, data: WardrobeData) =
-        menuTitle(CosmeticMenuTexts.wardrobeTitle(CosmeticPresenter.totalProgress(player.uuid)))
+        menuTitle(CosmeticMenuTexts.wardrobeTitle(player.menuLanguage, CosmeticPresenter.totalProgress(player.uuid)))
 
     override fun layout(data: WardrobeData) = listOf(
         "FFFFFFFFF",
@@ -61,13 +68,14 @@ object WardrobeView : CosmeticMenuView<WardrobeData>(6) {
 
     override fun render(render: RenderContext, player: Player, data: WardrobeData) {
         val uuid = player.uuid
+        val language = player.menuLanguage
         for ((index, slot) in categorySlots) {
             val worn = CosmeticAccess.resolveEquipped(uuid, slot)
             val example = CosmeticPresenter.visible(slot).firstOrNull { it.model != null }
             val icon = if (worn != null) cosmeticIcon(slot, worn.model, worn.color) else cosmeticIcon(slot, example?.model)
             val item = icon.named(
-                CosmeticMenuTexts.text(CosmeticMenuTexts.slotName(slot), CosmeticMenuTexts.WHITE),
-                CosmeticMenuTexts.categoryLore(slot, CosmeticPresenter.progress(uuid, slot), worn?.displayName),
+                CosmeticMenuTexts.literal(CosmeticMenuTexts.slotName(language, slot), CosmeticMenuTexts.WHITE),
+                CosmeticMenuTexts.categoryLore(language, slot, CosmeticPresenter.progress(uuid, slot), worn?.displayName(language)),
             )
             render.button(index, item) { it.openForPlayer(CategoryView::class.java, CategoryData(slot)) }
         }
@@ -75,24 +83,25 @@ object WardrobeView : CosmeticMenuView<WardrobeData>(6) {
         for ((index, slot) in outfitSlots) {
             val worn = CosmeticAccess.resolveEquipped(uuid, slot) ?: continue
             val item = cosmeticIcon(slot, worn.model, worn.color, glint = true)
-                .named(CosmeticMenuTexts.entryName(worn.displayName, worn.cosmetic.rarity), CosmeticMenuTexts.wornItemLore(slot))
+                .named(CosmeticMenuTexts.entryName(worn.displayName(language), worn.cosmetic.rarity), CosmeticMenuTexts.wornItemLore(language, slot))
             render.button(index, item) { MenuActions.unequip(player, slot) }
         }
 
+        val clickToOpen = listOf(CosmeticMenuTexts.text(language, CosmeticMenuTexts.CLICK_TO_OPEN, CosmeticMenuTexts.YELLOW))
         render.button(45, balanceItem(player)) { player.sendShopLink() }
-        render.button(47, menuItem(Material.PAPER, CosmeticMenuTexts.EMOTE_WHEEL, lore = clickToOpen)) {
+        render.button(47, menuItem(language, Material.PAPER, CosmeticMenuTexts.EMOTE_WHEEL, lore = clickToOpen)) {
             it.openForPlayer(EmoteWheelView::class.java, EmoteData())
         }
-        render.button(48, menuItem(Material.ARMOR_STAND, CosmeticMenuTexts.OUTFITS, lore = clickToOpen)) {
+        render.button(48, menuItem(language, Material.ARMOR_STAND, CosmeticMenuTexts.OUTFITS, lore = clickToOpen)) {
             it.openForPlayer(OutfitsView::class.java, OutfitsData)
         }
-        render.button(49, CLOSE_ITEM) { it.closeForPlayer() }
-        render.button(53, menuItem(Material.NETHER_STAR, CosmeticMenuTexts.PREMIUM_SHOP, CosmeticMenuTexts.GOLD, CosmeticMenuTexts.balanceLore().drop(2))) {
-            player.sendShopLink()
-        }
+        render.button(49, closeItem(language)) { it.closeForPlayer() }
+        val premiumShop = menuItem(
+            language, Material.NETHER_STAR, CosmeticMenuTexts.PREMIUM_SHOP, CosmeticMenuTexts.GOLD,
+            CosmeticMenuTexts.balanceLore(language).drop(2),
+        )
+        render.button(53, premiumShop) { player.sendShopLink() }
     }
-
-    private val clickToOpen = listOf(CosmeticMenuTexts.text(CosmeticMenuTexts.CLICK_TO_OPEN, CosmeticMenuTexts.YELLOW))
 }
 
 // ======================================================================== category
@@ -123,7 +132,7 @@ object CategoryView : CosmeticMenuView<CategoryData>(6) {
         val total = entries(player, data, Instant.now()).size
         return menuTitle(
             CosmeticMenuTexts.categoryTitle(
-                data.slot, CosmeticPresenter.progress(player.uuid, data.slot),
+                player.menuLanguage, data.slot, CosmeticPresenter.progress(player.uuid, data.slot),
                 MenuPaging.clamp(data.page, total, PAGE_SIZE), MenuPaging.pageCount(total, PAGE_SIZE),
             )
         )
@@ -143,11 +152,12 @@ object CategoryView : CosmeticMenuView<CategoryData>(6) {
         val entries = entries(player, data, now)
         val page = MenuPaging.clamp(data.page, entries.size, PAGE_SIZE)
         val slot = data.slot
+        val language = player.menuLanguage
 
         render.slot(
             4, cosmeticIcon(slot, CosmeticPresenter.visible(slot).firstOrNull { it.model != null }?.model).named(
-                CosmeticMenuTexts.text(CosmeticMenuTexts.slotName(slot), CosmeticMenuTexts.WHITE),
-                listOf(CosmeticMenuTexts.text(CosmeticMenuTexts.slotDescription(slot), CosmeticMenuTexts.GRAY)),
+                CosmeticMenuTexts.literal(CosmeticMenuTexts.slotName(language, slot), CosmeticMenuTexts.WHITE),
+                listOf(CosmeticMenuTexts.literal(CosmeticMenuTexts.slotDescription(language, slot), CosmeticMenuTexts.GRAY)),
             )
         )
 
@@ -163,20 +173,19 @@ object CategoryView : CosmeticMenuView<CategoryData>(6) {
             }
         }
 
-        render.button(45, BACK_ITEM) { it.openForPlayer(WardrobeView::class.java, WardrobeData) }
-        render.button(47, filterItem(data.filter)) {
+        render.button(45, backItem(language)) { it.openForPlayer(WardrobeView::class.java, WardrobeData) }
+        render.button(47, filterItem(language, data.filter)) {
             it.openForPlayer(CategoryView::class.java, data.copy(filter = data.filter.next(), page = 0))
         }
 
         if (slot.equippable) {
             val worn = CosmeticAccess.resolveEquipped(player.uuid, slot)
             val lore = listOf(
-                CosmeticMenuTexts.text(
-                    if (worn != null) "Getragen: ${worn.displayName}" else "Du trägst hier gerade nichts.",
-                    CosmeticMenuTexts.GRAY,
-                )
+                if (worn != null) CosmeticMenuTexts.text(language, CosmeticMenuTexts.WORN, CosmeticMenuTexts.GRAY, "name" to worn.displayName(language))
+                else CosmeticMenuTexts.text(language, CosmeticMenuTexts.NOTHING_WORN_HERE, CosmeticMenuTexts.GRAY)
             )
-            render.button(49, menuItem(Material.SHEARS, CosmeticMenuTexts.unequipLabel(slot), lore = lore)) {
+            val name = CosmeticMenuTexts.literal(CosmeticMenuTexts.unequipLabel(language, slot), CosmeticMenuTexts.WHITE)
+            render.button(49, menuItem(Material.SHEARS, name, lore)) {
                 if (worn != null) MenuActions.unequip(player, slot) else player.playFailure()
             }
         } else {
@@ -185,24 +194,25 @@ object CategoryView : CosmeticMenuView<CategoryData>(6) {
 
         render.button(51, balanceItem(player)) { player.sendShopLink() }
         if (MenuPaging.hasPrevious(page)) {
-            render.button(52, PREVIOUS_ITEM) { it.openForPlayer(CategoryView::class.java, data.copy(page = page - 1)) }
+            render.button(52, previousItem(language)) { it.openForPlayer(CategoryView::class.java, data.copy(page = page - 1)) }
         } else {
             render.slot(52, FILLER)
         }
         if (MenuPaging.hasNext(page, entries.size, PAGE_SIZE)) {
-            render.button(53, NEXT_ITEM) { it.openForPlayer(CategoryView::class.java, data.copy(page = page + 1)) }
+            render.button(53, nextItem(language)) { it.openForPlayer(CategoryView::class.java, data.copy(page = page + 1)) }
         } else {
             render.slot(53, FILLER)
         }
     }
 
-    private fun filterItem(filter: MenuFilter) = menuItem(
+    private fun filterItem(language: String, filter: MenuFilter) = menuItem(
         Material.HOPPER,
-        "Filter: ${filter.label}",
+        CosmeticMenuTexts.text(language, "cosmetic.item.filter", CosmeticMenuTexts.WHITE, "filter" to CosmeticMenuTexts.filterName(language, filter)),
         lore = MenuFilter.entries.map { entry ->
-            if (entry == filter) CosmeticMenuTexts.text("▶ ${entry.label}", CosmeticMenuTexts.GREEN)
-            else CosmeticMenuTexts.text("  ${entry.label}", CosmeticMenuTexts.GRAY)
-        } + listOf(Component.empty(), CosmeticMenuTexts.text("Klicken zum Wechseln", CosmeticMenuTexts.YELLOW)),
+            val name = CosmeticMenuTexts.filterName(language, entry)
+            if (entry == filter) CosmeticMenuTexts.literal("▶ $name", CosmeticMenuTexts.GREEN)
+            else CosmeticMenuTexts.literal("  $name", CosmeticMenuTexts.GRAY)
+        } + listOf(Component.empty(), CosmeticMenuTexts.text(language, CosmeticMenuTexts.CLICK_TO_SWITCH, CosmeticMenuTexts.YELLOW)),
     )
 
     /** The left click on an entry, by its state. */
@@ -238,8 +248,9 @@ object VariantsView : CosmeticMenuView<VariantsData>(3) {
     private fun options(cosmetic: Cosmetic): List<CosmeticVariant?> = listOf<CosmeticVariant?>(null) + CosmeticPresenter.visibleVariants(cosmetic)
 
     override fun title(player: Player, data: VariantsData): Component {
-        val cosmetic = CosmeticCatalog[data.cosmeticId] ?: return menuTitle(CosmeticMenuTexts.SETTINGS)
-        return menuTitle(CosmeticMenuTexts.variantsTitle(cosmetic.name, CosmeticPresenter.variantProgress(player.uuid, cosmetic)))
+        val language = player.menuLanguage
+        val cosmetic = CosmeticCatalog[data.cosmeticId] ?: return menuTitle(CosmeticMenuTexts.plain(language, CosmeticMenuTexts.SETTINGS))
+        return menuTitle(CosmeticMenuTexts.variantsTitle(language, cosmetic.displayName(language), CosmeticPresenter.variantProgress(player.uuid, cosmetic)))
     }
 
     override fun layout(data: VariantsData) = listOf(
@@ -256,13 +267,17 @@ object VariantsView : CosmeticMenuView<VariantsData>(3) {
         }
         val now = Instant.now()
         val uuid = player.uuid
+        val language = player.menuLanguage
         val usable = CosmeticAccess.canUse(uuid, cosmetic)
         val resolved = CosmeticPresenter.resolve(uuid, cosmetic)
         val back: (Player) -> Unit = { show(it, data) }
 
         render.slot(
             4, cosmeticIcon(cosmetic.slot, resolved.model, resolved.color)
-                .named(CosmeticMenuTexts.entryName(cosmetic.name, cosmetic.rarity), listOf(CosmeticMenuTexts.text(cosmetic.description, CosmeticMenuTexts.GRAY)).filter { cosmetic.description.isNotBlank() })
+                .named(
+                    CosmeticMenuTexts.entryName(cosmetic.displayName(language), cosmetic.rarity),
+                    listOf(CosmeticMenuTexts.literal(cosmetic.description(language), CosmeticMenuTexts.GRAY)).filter { cosmetic.description(language).isNotBlank() },
+                )
         )
 
         val options = options(cosmetic).map { it to CosmeticPresenter.variantState(uuid, cosmetic, it, now) }
@@ -274,20 +289,25 @@ object VariantsView : CosmeticMenuView<VariantsData>(3) {
             }
         }
 
-        if (MenuPaging.hasPrevious(page)) render.button(9, PREVIOUS_ITEM) { show(player, data.copy(page = page - 1)) }
+        if (MenuPaging.hasPrevious(page)) render.button(9, previousItem(language)) { show(player, data.copy(page = page - 1)) }
         else render.slot(9, FILLER)
-        if (MenuPaging.hasNext(page, options.size, PAGE_SIZE)) render.button(17, NEXT_ITEM) { show(player, data.copy(page = page + 1)) }
+        if (MenuPaging.hasNext(page, options.size, PAGE_SIZE)) render.button(17, nextItem(language)) { show(player, data.copy(page = page + 1)) }
         else render.slot(17, FILLER)
 
-        render.button(18, BACK_ITEM) {
+        render.button(18, backItem(language)) {
             if (data.back != null) it.openForPlayer(CategoryView::class.java, data.back)
             else it.openForPlayer(CategoryView::class.java, CategoryData(cosmetic.slot))
         }
 
         val tintable = resolved.variant?.tintable ?: cosmetic.tintable
         if (usable && tintable) {
-            val lore = listOfNotNull(resolved.color?.let(CosmeticMenuTexts::colorLine), CosmeticMenuTexts.text("Klicken zum Färben", CosmeticMenuTexts.YELLOW))
-            render.button(20, menuItem(Material.MAGENTA_DYE, CosmeticMenuTexts.COLOR, lore = lore)) { ColorDialog.open(player, cosmetic, back) }
+            val lore = listOfNotNull(
+                resolved.color?.let { CosmeticMenuTexts.colorLine(language, it) },
+                CosmeticMenuTexts.text(language, CosmeticMenuTexts.CLICK_TO_COLOR, CosmeticMenuTexts.YELLOW),
+            )
+            render.button(20, menuItem(language, Material.MAGENTA_DYE, CosmeticMenuTexts.COLOR, lore = lore)) {
+                ColorDialog.open(player, cosmetic, back)
+            }
         } else {
             render.slot(20, FILLER)
         }
@@ -295,12 +315,17 @@ object VariantsView : CosmeticMenuView<VariantsData>(3) {
         val equipped = CosmeticPresenter.equippedId(uuid, cosmetic.slot) == cosmetic.id
         when {
             !usable || !cosmetic.slot.equippable -> render.slot(22, FILLER)
-            equipped -> render.button(22, menuItem(Material.SHEARS, "Ablegen")) { MenuActions.unequip(player, cosmetic.slot) }
-            else -> render.button(22, menuItem(Material.LIME_DYE, CosmeticMenuTexts.EQUIP, CosmeticMenuTexts.GREEN)) { MenuActions.equip(player, cosmetic) }
+            equipped -> render.button(22, menuItem(language, Material.SHEARS, CosmeticMenuTexts.UNEQUIP)) {
+                MenuActions.unequip(player, cosmetic.slot)
+            }
+
+            else -> render.button(22, menuItem(language, Material.LIME_DYE, CosmeticMenuTexts.EQUIP, CosmeticMenuTexts.GREEN)) {
+                MenuActions.equip(player, cosmetic)
+            }
         }
 
         if (usable && CosmeticPresenter.hasSettings(cosmetic)) {
-            render.button(24, menuItem(Material.COMPARATOR, CosmeticMenuTexts.SETTINGS)) {
+            render.button(24, menuItem(language, Material.COMPARATOR, CosmeticMenuTexts.SETTINGS)) {
                 if (cosmetic.slot == CosmeticSlot.PET) PetDialog.open(player, cosmetic, back) else EffectDialog.open(player, cosmetic, back)
             }
         } else {
@@ -350,7 +375,8 @@ object EmoteWheelView : CosmeticMenuView<EmoteData>(3) {
         .map { it to CosmeticPresenter.state(player.uuid, it, now) }
         .filter { it.second != EntryState.HIDDEN }
 
-    override fun title(player: Player, data: EmoteData) = menuTitle(CosmeticMenuTexts.EMOTES_TITLE)
+    override fun title(player: Player, data: EmoteData) =
+        menuTitle(CosmeticMenuTexts.plain(player.menuLanguage, CosmeticMenuTexts.EMOTES_TITLE))
 
     override fun layout(data: EmoteData) = listOf(
         "FFFFFFFFF",
@@ -360,6 +386,7 @@ object EmoteWheelView : CosmeticMenuView<EmoteData>(3) {
 
     override fun render(render: RenderContext, player: Player, data: EmoteData) {
         val now = Instant.now()
+        val language = player.menuLanguage
         val emotes = emotes(player, now)
         val page = MenuPaging.clamp(data.page, emotes.size, emoteSlots.size)
         val shown = MenuPaging.page(emotes, page, emoteSlots.size)
@@ -371,12 +398,12 @@ object EmoteWheelView : CosmeticMenuView<EmoteData>(3) {
             }
             if (state == EntryState.PLAYTIME) PlaytimeHours.request(player)
             val locked = CosmeticMenuTexts.lockedLines(
-                state, emote.price, CosmeticPresenter.balance(player), emote.playtimeHours, PlaytimeHours.cached(player.uuid), emote.unlockHint,
-                owned = CosmeticAccess.owns(player.uuid, emote.id),
+                language, state, emote.price, CosmeticPresenter.balance(player), emote.playtimeHours, PlaytimeHours.cached(player.uuid),
+                emote.unlockHint(language), owned = CosmeticAccess.owns(player.uuid, emote.id),
             )
             val item = cosmeticIcon(CosmeticSlot.EMOTE, emote.model).named(
-                CosmeticMenuTexts.entryName(emote.name, emote.rarity),
-                CosmeticMenuTexts.emoteLore(emote.description, emote.rarity, emote.unlockType, locked, state.usable),
+                CosmeticMenuTexts.entryName(emote.displayName(language), emote.rarity),
+                CosmeticMenuTexts.emoteLore(language, emote.description(language), emote.rarity, emote.unlockType, locked, state.usable),
             )
             render.button(slot, item) { click ->
                 when (state) {
@@ -395,11 +422,11 @@ object EmoteWheelView : CosmeticMenuView<EmoteData>(3) {
             }
         }
 
-        render.button(18, BACK_ITEM) { it.openForPlayer(WardrobeView::class.java, WardrobeData) }
-        render.button(26, CLOSE_ITEM) { it.closeForPlayer() }
-        if (MenuPaging.hasPrevious(page)) render.button(19, PREVIOUS_ITEM) { show(player, data.copy(page = page - 1)) }
+        render.button(18, backItem(language)) { it.openForPlayer(WardrobeView::class.java, WardrobeData) }
+        render.button(26, closeItem(language)) { it.closeForPlayer() }
+        if (MenuPaging.hasPrevious(page)) render.button(19, previousItem(language)) { show(player, data.copy(page = page - 1)) }
         else render.slot(19, FILLER)
-        if (MenuPaging.hasNext(page, emotes.size, emoteSlots.size)) render.button(25, NEXT_ITEM) { show(player, data.copy(page = page + 1)) }
+        if (MenuPaging.hasNext(page, emotes.size, emoteSlots.size)) render.button(25, nextItem(language)) { show(player, data.copy(page = page + 1)) }
         else render.slot(25, FILLER)
     }
 }

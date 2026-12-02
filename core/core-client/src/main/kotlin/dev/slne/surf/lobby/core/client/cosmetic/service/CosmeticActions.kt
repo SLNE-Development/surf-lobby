@@ -1,5 +1,8 @@
 package dev.slne.surf.lobby.core.client.cosmetic.service
 
+import dev.slne.surf.core.api.i18n.SurfTranslationsApi
+import dev.slne.surf.lobby.core.client.i18n.language
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.api.cosmetic.result.EquipResult
@@ -11,6 +14,8 @@ import dev.slne.surf.lobby.core.client.cosmetic.cooldown.CooldownResult
 import dev.slne.surf.lobby.core.client.cosmetic.cooldown.CosmeticCooldowns
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
 import dev.slne.surf.lobby.core.client.lobby.hook.LobbyHooks
+import dev.slne.surf.lobby.core.client.i18n.translate
+import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
 import java.util.*
 import kotlin.time.Duration
@@ -32,17 +37,18 @@ sealed interface ActionCheck {
     /** Gadgets are off while the player runs a parkour. */
     data object InParkour : ActionCheck
 
-    /** The message for the player, `null` for [Ready]. */
-    fun message(): Component? = when (this) {
+    /** The message for the player [receiver], `null` for [Ready]. */
+    fun message(receiver: Audience): Component? = when (this) {
         is Ready -> null
-        is Unknown -> CosmeticMessages.unknownEmote(input)
+        is Unknown -> CosmeticMessages.unknownEmote(receiver, input)
         is NotUsable -> CosmeticMessages.equipFailure(
+            receiver,
             CosmeticUsability.toEquipRejection(cosmetic.id, usability) ?: EquipResult.Inactive(cosmetic.id),
-            cosmetic.name,
+            cosmetic.displayName(receiver.language()),
         )
 
-        is CoolingDown -> CosmeticMessages.cooldown(remaining)
-        InParkour -> CosmeticMessages.error(CosmeticMessages.DISABLED_IN_PARKOUR)
+        is CoolingDown -> CosmeticMessages.cooldown(receiver, remaining)
+        InParkour -> receiver.translate(CosmeticMessages.DISABLED_IN_PARKOUR)
     }
 }
 
@@ -52,10 +58,11 @@ sealed interface ActionCheck {
  */
 object CosmeticActions {
 
-    /** The emote [input] means: an emote id, or an emote name (case-insensitive). */
+    /** The emote [input] means: an emote id, or an emote name in any language (case-insensitive). */
     fun findEmote(input: String): Cosmetic? {
         val emotes = CosmeticCatalog.bySlot(CosmeticSlot.EMOTE)
-        return emotes.firstOrNull { it.id == input } ?: emotes.firstOrNull { it.name.equals(input, ignoreCase = true) }
+        return emotes.firstOrNull { it.id == input }
+            ?: emotes.firstOrNull { emote -> SurfTranslationsApi.languages.any { emote.displayName(it).equals(input, ignoreCase = true) } }
     }
 
     /** The emotes the player may play now, in catalog order. */

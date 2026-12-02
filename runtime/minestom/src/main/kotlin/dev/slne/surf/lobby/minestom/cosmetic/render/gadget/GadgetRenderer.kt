@@ -1,6 +1,9 @@
 package dev.slne.surf.lobby.minestom.cosmetic.render.gadget
 
-import dev.slne.surf.api.core.messages.adventure.buildText
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
+import dev.slne.surf.lobby.core.client.cosmetic.menu.CosmeticMenuTexts
+import dev.slne.surf.lobby.core.client.i18n.languageOf
+import dev.slne.surf.lobby.core.client.i18n.translate
 import dev.slne.surf.api.minestom.extension.editEntityMeta
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
@@ -75,7 +78,7 @@ internal object GadgetRenderer : SlotRenderer {
     private val showingCooldown = ConcurrentHashMap.newKeySet<UUID>()
 
     override fun show(player: Player, slot: CosmeticSlot, cosmetic: ResolvedCosmetic) {
-        player.inventory.setItemStack(HotbarSlots.GADGET, item(cosmetic))
+        player.inventory.setItemStack(HotbarSlots.GADGET, item(player, cosmetic))
     }
 
     override fun hide(player: Player, slot: CosmeticSlot) {
@@ -94,7 +97,8 @@ internal object GadgetRenderer : SlotRenderer {
         showingCooldown.clear()
     }
 
-    fun item(cosmetic: ResolvedCosmetic): ItemStack {
+    /** The gadget item of [cosmetic] in the hotbar of [player] (lore in their language). */
+    fun item(player: Player, cosmetic: ResolvedCosmetic): ItemStack {
         val type = cosmetic.cosmetic.gadget?.type
         val fallback = when (type) {
             GadgetType.CONFETTI -> Material.FIREWORK_STAR
@@ -103,11 +107,11 @@ internal object GadgetRenderer : SlotRenderer {
             GadgetType.GRAPPLE -> Material.FISHING_ROD
             null -> Material.BLAZE_ROD
         }
-        val name = Component.text(cosmetic.displayName, CosmeticMessages.rarityColor(cosmetic.cosmetic.rarity))
+        val name = Component.text(cosmetic.displayName(languageOf(player.uuid)), CosmeticMessages.rarityColor(cosmetic.cosmetic.rarity))
             .decoration(TextDecoration.ITALIC, false)
         return modelItem(cosmetic.model, cosmetic.color, fallback)
             .with(DataComponents.CUSTOM_NAME, name)
-            .with(DataComponents.LORE, listOf(Component.text("Rechtsklick zum Benutzen", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)))
+            .with(DataComponents.LORE, listOf(CosmeticMenuTexts.text(languageOf(player.uuid), CosmeticMenuTexts.GADGET_USE, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)))
             .without(DataComponents.TOOLTIP_DISPLAY)
             .withTag(TAG, cosmetic.cosmeticId)
     }
@@ -125,8 +129,8 @@ internal object GadgetRenderer : SlotRenderer {
                 showingCooldown += player.uuid
             }
 
-            is ActionCheck.CoolingDown -> player.sendActionBar(CosmeticMessages.cooldown(check.remaining))
-            else -> check.message()?.let(player::sendMessage)
+            is ActionCheck.CoolingDown -> player.sendActionBar(CosmeticMessages.cooldown(player, check.remaining))
+            else -> check.message(player)?.let(player::sendMessage)
         }
     }
 
@@ -137,18 +141,18 @@ internal object GadgetRenderer : SlotRenderer {
         if (remaining <= Duration.ZERO) {
             showingCooldown -= player.uuid
             if (player.heldSlot.toInt() == HotbarSlots.GADGET) {
-                player.sendActionBar(buildText { success("${cosmetic.name} ist bereit") })
+                player.sendActionBar(player.translate("cosmetic.gadget.ready", "name" to cosmetic.displayName(languageOf(player.uuid))))
             }
             return
         }
         if (player.heldSlot.toInt() != HotbarSlots.GADGET) return
-        player.sendActionBar(cooldownBar(cosmetic, remaining))
+        player.sendActionBar(cooldownBar(languageOf(player.uuid), cosmetic, remaining))
     }
 
-    private fun cooldownBar(cosmetic: Cosmetic, remaining: Duration): Component {
+    private fun cooldownBar(language: String, cosmetic: Cosmetic, remaining: Duration): Component {
         val (filled, empty) = GadgetMath.cooldownBar(remaining, CosmeticCooldowns.gadgetCooldown(cosmetic))
         return Component.text()
-            .append(Component.text(cosmetic.name + " ", NamedTextColor.GRAY))
+            .append(Component.text(cosmetic.displayName(language) + " ", NamedTextColor.GRAY))
             .append(Component.text("|".repeat(filled), NamedTextColor.GREEN))
             .append(Component.text("|".repeat(empty), NamedTextColor.DARK_GRAY))
             .append(Component.text(" " + GadgetMath.cooldownText(remaining), NamedTextColor.GRAY))
@@ -229,7 +233,7 @@ internal object GadgetRenderer : SlotRenderer {
     private fun grapple(player: Player, range: Int) {
         val target = player.getTargetBlockPosition(range)
         if (target == null) {
-            player.sendActionBar(buildText { error("Kein Ziel in Reichweite (${range} Blöcke).") })
+            player.sendActionBar(player.translate("cosmetic.gadget.no-target", "range" to range))
             return
         }
         val to = Vec3(target.blockX() + 0.5, target.blockY() + 1.0, target.blockZ() + 0.5)

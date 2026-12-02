@@ -28,7 +28,8 @@ Every command of surf-lobby follows these rules (the rules of surf-player, adapt
 ## 3. Player commands
 
 - One root per feature; the root alone shows the same styled help (`CommandHelp`): one line per
-  subcommand the sender may use, with arguments and a short German description.
+  subcommand the sender may use, with arguments and a short description (a translation key of a
+  plain text, `<feature>.help.<sub>`; admin actions `<feature>.admin.help.<action>`).
 - Subcommand verbs are the same everywhere: `add`, `remove`, `list`, `info`, `accept`, `deny`,
   `create`, `delete`, `toggle`, `give`, `take`. No synonyms.
 - Short aliases exist only for the most used actions and are listed in the help (`/garderobe` =
@@ -39,14 +40,15 @@ Every command of surf-lobby follows these rules (the rules of surf-player, adapt
 
 ## 4. Messages
 
-- All player-facing messages are German, built with the surf-api message builder
-  (`appendSuccessPrefix` / `appendErrorPrefix` / `appendInfoPrefix` …) so prefix, colours and
-  tone are the same in every feature. Success uses the success prefix, failures the error prefix,
-  neutral information the info prefix.
+- All player-facing texts are translation keys of surf-core's i18n (see [i18n.md](i18n.md)), German
+  and English, rendered in each receiver's language. The texts use the prefix tags
+  (`<success-prefix/>`, `<error-prefix/>`, `<info-prefix/>`) so prefix, colours and tone are the
+  same in every feature. Success uses the success prefix, failures the error prefix, neutral
+  information the info prefix.
 - The same situation produces the same text in every feature: `CommandMessages` (core-client)
-  holds unknown player, no permission, player not online, config reloaded and the service
-  unavailable text.
-- Errors abort the command (`failCommand`, runtime/minestom `command/command-failure.kt`).
+  points at surf-core's `common.command.*` keys (unknown player, no permission, player not online,
+  config reloaded, service unavailable).
+- Errors abort the command (`failCommand(sender, key)`, runtime/minestom `command/command-failure.kt`).
 - Commands that call the microservice use `anyExecutorSuspend` / `playerExecutorSuspend` /
   `serviceCall` from the same file: they wait at most `INTERACTIVE_RPC_TIMEOUT` (10 s) and then fail
   with "Der Dienst ist gerade nicht erreichbar. Bitte versuche es später erneut." Clicks in menus

@@ -12,6 +12,11 @@ never altered automatically.
 
 ## Conventions
 
+- **Catalog texts are translation keys** (`name`, `description`, `unlock_hint` of `cosmetic` and
+  `cosmetic_variant`): keys of the `cosmetic` namespace such as `cosmetic.catalog.chef_hat.name`,
+  never raw text. The German and English texts are rows of surf-core's `translations` table
+  (`language`, `key`, `text`, `edited = true`), announced on `surf-core:changes` (surf-core
+  `docs/translations.md` §7). The lobby shows a key without text as the key itself.
 - **Enums are `varchar(16)` with a CHECK** listing the Kotlin enum names (no Postgres enum types,
   no JSON). Adding a value means changing the CHECK on both sides.
 - **Colours** are `char(7)` in the form `#RRGGBB` with **upper-case** hex digits
@@ -58,8 +63,8 @@ in the order above.
 |---|---|---|---|
 | `id` | `varchar(64)` | no | |
 | `slot` | `varchar(16)` | no | |
-| `name` | `varchar(64)` | no | |
-| `description` | `varchar(255)` | no | `''` |
+| `name` | `varchar(64)` | no | translation key |
+| `description` | `varchar(255)` | no | `''` (translation key or empty) |
 | `rarity` | `varchar(16)` | no | `'COMMON'` |
 | `model` | `varchar(128)` | yes | |
 | `tintable` | `boolean` | no | `false` |
@@ -67,7 +72,7 @@ in the order above.
 | `unlock_type` | `varchar(16)` | no | |
 | `price` | `bigint` | yes | |
 | `playtime_hours` | `integer` | yes | |
-| `unlock_hint` | `varchar(128)` | yes | |
+| `unlock_hint` | `varchar(128)` | yes | translation key |
 | `available_from` | `timestamptz` | yes | |
 | `available_until` | `timestamptz` | yes | |
 | `sort_order` | `integer` | no | `0` |
@@ -81,6 +86,9 @@ in the order above.
 - `cosmetic_rarity_check`: `enum(rarity, CosmeticRarity)`
 - `cosmetic_unlock_type_check`: `enum(unlock_type, UnlockType)`
 - `cosmetic_name_not_blank`: `length(btrim("name")) > 0`
+- `cosmetic_name_key`: `"name" ~ '^cosmetic(\.[a-z0-9][a-z0-9_-]*)+$'`
+- `cosmetic_description_key`: `("description" = '' OR "description" ~ '^cosmetic(\.[a-z0-9][a-z0-9_-]*)+$')`
+- `cosmetic_unlock_hint_key`: `"unlock_hint" ~ '^cosmetic(\.[a-z0-9][a-z0-9_-]*)+$'`
 - `cosmetic_default_color_format`: `"default_color" ~ '^#[0-9A-F]{6}$'`
 - `cosmetic_price_rule`: `("unlock_type" = 'PURCHASE') = ("price" IS NOT NULL AND "price" > 0)`
 - `cosmetic_playtime_rule`: `("unlock_type" = 'PLAYTIME') = ("playtime_hours" IS NOT NULL AND "playtime_hours" > 0)`
@@ -98,8 +106,8 @@ playtime); `enabled = false` hides and unequips the cosmetic everywhere.
 |---|---|---|---|
 | `cosmetic_id` | `varchar(64)` | no | FK `cosmetic(id)` (`cosmetic_variant_cosmetic_fk`) |
 | `variant_key` | `varchar(32)` | no | |
-| `name` | `varchar(64)` | no | |
-| `description` | `varchar(255)` | no | `''` |
+| `name` | `varchar(64)` | no | translation key |
+| `description` | `varchar(255)` | no | `''` (translation key or empty) |
 | `model` | `varchar(128)` | yes | |
 | `pet_variant` | `varchar(32)` | yes | |
 | `tintable` | `boolean` | no | `false` |
@@ -107,7 +115,7 @@ playtime); `enabled = false` hides and unequips the cosmetic everywhere.
 | `unlock_type` | `varchar(16)` | no | |
 | `price` | `bigint` | yes | |
 | `playtime_hours` | `integer` | yes | |
-| `unlock_hint` | `varchar(128)` | yes | |
+| `unlock_hint` | `varchar(128)` | yes | translation key |
 | `sort_order` | `integer` | no | `0` |
 | `published` | `boolean` | no | `false` |
 | `enabled` | `boolean` | no | `true` |
@@ -116,6 +124,9 @@ playtime); `enabled = false` hides and unequips the cosmetic everywhere.
 - `cosmetic_variant_key_format`: `"variant_key" ~ '^[a-z0-9][a-z0-9_-]*$'`
 - `cosmetic_variant_unlock_type_check`: `enum(unlock_type, UnlockType)`
 - `cosmetic_variant_name_not_blank`: `length(btrim("name")) > 0`
+- `cosmetic_variant_name_key`: `"name" ~ '^cosmetic(\.[a-z0-9][a-z0-9_-]*)+$'`
+- `cosmetic_variant_description_key`: `("description" = '' OR "description" ~ '^cosmetic(\.[a-z0-9][a-z0-9_-]*)+$')`
+- `cosmetic_variant_unlock_hint_key`: `"unlock_hint" ~ '^cosmetic(\.[a-z0-9][a-z0-9_-]*)+$'`
 - `cosmetic_variant_default_color_format`: `"default_color" ~ '^#[0-9A-F]{6}$'`
 - `cosmetic_variant_price_rule`, `cosmetic_variant_playtime_rule`: same expressions as on `cosmetic`
 

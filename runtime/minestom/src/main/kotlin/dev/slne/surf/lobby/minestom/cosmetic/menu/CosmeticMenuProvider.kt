@@ -2,6 +2,7 @@ package dev.slne.surf.lobby.minestom.cosmetic.menu
 
 import dev.slne.surf.lobby.core.client.cosmetic.CosmeticLifecycle
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
+import dev.slne.surf.lobby.core.client.i18n.translate
 import net.minestom.server.entity.Player
 import java.util.*
 
@@ -42,11 +43,11 @@ interface CosmeticMenuProvider {
         /** No menus yet: tells the player the wardrobe is not available. */
         val UNAVAILABLE: CosmeticMenuProvider = object : CosmeticMenuProvider {
             override fun openWardrobe(player: Player) {
-                player.sendMessage(CosmeticMessages.error(CosmeticMessages.WARDROBE_UNAVAILABLE))
+                player.sendMessage(player.translate(CosmeticMessages.WARDROBE_UNAVAILABLE))
             }
 
             override fun openTrophies(viewer: Player, targetUuid: UUID, targetName: String) {
-                viewer.sendMessage(CosmeticMessages.error(CosmeticMessages.TROPHIES_UNAVAILABLE))
+                viewer.sendMessage(viewer.translate(CosmeticMessages.TROPHIES_UNAVAILABLE))
             }
         }
     }

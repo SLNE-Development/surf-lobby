@@ -1,5 +1,7 @@
 package dev.slne.surf.lobby.minestom.cosmetic.menu
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.description
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.api.minestom.dialog.base
 import dev.slne.surf.api.minestom.dialog.builder.DialogTypeBuilder
 import dev.slne.surf.api.minestom.dialog.callback.DialogResponseView
@@ -27,7 +29,12 @@ import net.minestom.server.entity.Player
 private const val SWATCH_WIDTH = 24
 private const val BUTTON_WIDTH = 110
 
-private fun txt(text: String, color: TextColor = CosmeticMenuTexts.WHITE): Component = CosmeticMenuTexts.text(text, color)
+/** The text of [key] in [language]. */
+private fun txt(language: String, key: String, color: TextColor = CosmeticMenuTexts.WHITE): Component =
+    CosmeticMenuTexts.text(language, key, color)
+
+/** A literal (catalog names, symbols). */
+private fun lit(text: String, color: TextColor = CosmeticMenuTexts.WHITE): Component = CosmeticMenuTexts.literal(text, color)
 
 /** Adds a button that only runs [onClick] (on the main thread). */
 private fun DialogTypeBuilder.DialogMultiActionTypeBuilder.button(
@@ -44,8 +51,8 @@ private fun DialogTypeBuilder.DialogMultiActionTypeBuilder.button(
 
 /**
  * The colour dialog (canvas "Färben"): hex field, 12 swatches and the recently used colours as
- * buttons (a click fills the field and updates the preview), "Übernehmen", "Standardfarbe" and
- * "Abbrechen". Invalid input shows "Das ist kein gültiger Farbcode. Beispiel: #FF8800".
+ * buttons (a click fills the field and updates the preview), apply, default colour and cancel.
+ * Invalid input shows `cosmetic.dialog.invalid-color`. Rendered in the language of the player.
  */
 internal object ColorDialog {
     private const val HEX_KEY = "hex"
@@ -56,26 +63,27 @@ internal object ColorDialog {
         val current = resolved.color
         val preview = input?.let(CosmeticColors::parse) ?: current
         val recent = RecentColors.recent(player.uuid)
+        val language = player.menuLanguage
 
         player.closeInventory()
         player.showDialog(dialog {
             base {
-                title(txt(CosmeticMenuTexts.colorTitle(resolved.displayName)))
+                title(lit(CosmeticMenuTexts.colorTitle(language, resolved.displayName(language))))
                 body {
                     item {
                         item(cosmeticIcon(cosmetic.slot, resolved.model, current))
-                        simpleDescription(txt(CosmeticMenuTexts.BEFORE, CosmeticMenuTexts.GRAY))
+                        simpleDescription(txt(language, CosmeticMenuTexts.BEFORE, CosmeticMenuTexts.GRAY))
                     }
                     item {
                         item(cosmeticIcon(cosmetic.slot, resolved.model, preview))
-                        simpleDescription(txt(CosmeticMenuTexts.PREVIEW, CosmeticMenuTexts.GRAY))
+                        simpleDescription(txt(language, CosmeticMenuTexts.PREVIEW, CosmeticMenuTexts.GRAY))
                     }
-                    if (invalid) plainMessage(txt(CosmeticMenuTexts.INVALID_COLOR, CosmeticMenuTexts.RED))
-                    plainMessage(txt(CosmeticMenuTexts.QUICK_PICK + if (recent.isEmpty()) "" else " · " + CosmeticMenuTexts.RECENT + " (letzte Reihe)", CosmeticMenuTexts.GRAY))
+                    if (invalid) plainMessage(txt(language, CosmeticMenuTexts.INVALID_COLOR, CosmeticMenuTexts.RED))
+                    plainMessage(txt(language, if (recent.isEmpty()) CosmeticMenuTexts.QUICK_PICK else CosmeticMenuTexts.QUICK_PICK_RECENT, CosmeticMenuTexts.GRAY))
                 }
                 input {
                     text(HEX_KEY) {
-                        label(txt(CosmeticMenuTexts.HEX_LABEL))
+                        label(txt(language, CosmeticMenuTexts.HEX_LABEL))
                         initial(input ?: current?.toHex() ?: "")
                         maxLength(7)
                     }
@@ -84,15 +92,15 @@ internal object ColorDialog {
             type {
                 multiAction {
                     columns(6)
-                    (CosmeticColors.SWATCHES + recent).forEach { color -> swatch(color, cosmetic, back) }
-                    button(txt(CosmeticMenuTexts.APPLY, CosmeticMenuTexts.GREEN)) { p, view ->
+                    (CosmeticColors.SWATCHES + recent).forEach { color -> swatch(language, color, cosmetic, back) }
+                    button(txt(language, CosmeticMenuTexts.APPLY, CosmeticMenuTexts.GREEN)) { p, view ->
                         val text = view.getText(HEX_KEY).orEmpty()
                         val color = CosmeticColors.parse(text)
                         if (color == null) open(p, cosmetic, back, text, invalid = true) else save(p, cosmetic, variant?.key, color, back)
                     }
-                    button(txt(CosmeticMenuTexts.DEFAULT_COLOR)) { p, _ -> save(p, cosmetic, variant?.key, null, back) }
+                    button(txt(language, CosmeticMenuTexts.DEFAULT_COLOR)) { p, _ -> save(p, cosmetic, variant?.key, null, back) }
                     exitAction {
-                        label(txt(CosmeticMenuTexts.CANCEL))
+                        label(txt(language, CosmeticMenuTexts.CANCEL))
                         action { playerCallback { p -> onMain { back(p) } } }
                     }
                 }
@@ -100,24 +108,24 @@ internal object ColorDialog {
         })
     }
 
-    private fun DialogTypeBuilder.DialogMultiActionTypeBuilder.swatch(color: CosmeticColor, cosmetic: Cosmetic, back: (Player) -> Unit) =
+    private fun DialogTypeBuilder.DialogMultiActionTypeBuilder.swatch(language: String, color: CosmeticColor, cosmetic: Cosmetic, back: (Player) -> Unit) =
         button(
-            buttonText = txt("■", TextColor.color(color.rgb)),
-            buttonTooltip = txt("${CosmeticMenuTexts.colorName(color)} ${color.toHex()}"),
+            buttonText = lit("■", TextColor.color(color.rgb)),
+            buttonTooltip = lit("${CosmeticMenuTexts.colorName(language, color)} ${color.toHex()}"),
             buttonWidth = SWATCH_WIDTH,
         ) { p, _ -> open(p, cosmetic, back, color.toHex()) }
 
     private fun save(player: Player, cosmetic: Cosmetic, variantKey: String?, color: CosmeticColor?, back: (Player) -> Unit) {
         player.launchAction(andThen = { back(player) }) {
             val result = CosmeticEquipService.saveStyle(player.uuid, cosmetic.id, variantKey, color)
-            val failure = CosmeticMessages.styleFailure(result)
+            val failure = CosmeticMessages.styleFailure(player, result)
             if (failure != null) {
                 player.sendMessage(failure)
                 player.playFailure()
                 return@launchAction
             }
             if (color != null) RecentColors.remember(player.uuid, color)
-            player.sendMessage(CosmeticMenuTexts.success(if (color == null) "Standardfarbe wiederhergestellt." else "Farbe gespeichert."))
+            player.sendMessage(CosmeticMenuTexts.success(player.menuLanguage, if (color == null) CosmeticMenuTexts.COLOR_RESET else CosmeticMenuTexts.COLOR_SAVED))
         }
     }
 }
@@ -133,42 +141,43 @@ internal object PetDialog {
     private const val BABY_KEY = "baby"
     private const val BEHAVIOR_KEY = "behavior"
 
-    fun open(player: Player, cosmetic: Cosmetic, back: (Player) -> Unit, nameInput: String? = null, error: String? = null) {
+    fun open(player: Player, cosmetic: Cosmetic, back: (Player) -> Unit, nameInput: String? = null, errorKey: String? = null) {
         val settings = CosmeticPlayerCache[player.uuid]?.petSettings(cosmetic.id) ?: PetSettings(cosmetic.id)
         val details = cosmetic.pet
         val resolved = CosmeticPresenter.resolve(player.uuid, cosmetic)
+        val language = player.menuLanguage
 
         player.closeInventory()
         player.showDialog(dialog {
             base {
-                title(txt(CosmeticMenuTexts.petTitle(cosmetic.name)))
+                title(lit(CosmeticMenuTexts.petTitle(language, cosmetic.displayName(language))))
                 body {
                     item {
                         item(cosmeticIcon(cosmetic.slot, resolved.model, resolved.color))
-                        simpleDescription(txt(settings.name ?: resolved.displayName))
+                        simpleDescription(lit(settings.name ?: resolved.displayName(language)))
                     }
-                    error?.let { plainMessage(txt(it, CosmeticMenuTexts.RED)) }
+                    errorKey?.let { plainMessage(txt(language, it, CosmeticMenuTexts.RED)) }
                 }
                 input {
                     text(NAME_KEY) {
-                        label(txt(CosmeticMenuTexts.PET_NAME_LABEL))
+                        label(txt(language, CosmeticMenuTexts.PET_NAME_LABEL))
                         initial(nameInput ?: settings.name.orEmpty())
                         maxLength(16)
                     }
                     boolean(SHOW_NAME_KEY) {
-                        label(txt(CosmeticMenuTexts.SHOW_NAME))
+                        label(txt(language, CosmeticMenuTexts.SHOW_NAME))
                         initial(settings.showName)
                     }
                     if (details?.canBeBaby == true) {
                         boolean(BABY_KEY) {
-                            label(txt(CosmeticMenuTexts.BABY))
+                            label(txt(language, CosmeticMenuTexts.BABY))
                             initial(settings.baby)
                         }
                     }
                     singleOption(BEHAVIOR_KEY) {
-                        label(txt(CosmeticMenuTexts.BEHAVIOR))
+                        label(txt(language, CosmeticMenuTexts.BEHAVIOR))
                         PetBehavior.entries.forEach { behavior ->
-                            option(behavior.name, txt(CosmeticMenuTexts.petBehaviorName(behavior)), behavior == settings.behavior)
+                            option(behavior.name, lit(CosmeticMenuTexts.petBehaviorName(language, behavior)), behavior == settings.behavior)
                         }
                     }
                 }
@@ -176,10 +185,10 @@ internal object PetDialog {
             type {
                 multiAction {
                     columns(3)
-                    button(txt(CosmeticMenuTexts.SAVE, CosmeticMenuTexts.GREEN)) { p, view ->
+                    button(txt(language, CosmeticMenuTexts.SAVE, CosmeticMenuTexts.GREEN)) { p, view ->
                         val name = view.getText(NAME_KEY)
                         when (val checked = MenuInputs.petName(name)) {
-                            is MenuInputs.NameInput.Invalid -> open(p, cosmetic, back, name, checked.message)
+                            is MenuInputs.NameInput.Invalid -> open(p, cosmetic, back, name, checked.messageKey)
                             is MenuInputs.NameInput.Valid -> save(
                                 p, back, PetSettings(
                                     cosmeticId = cosmetic.id,
@@ -193,13 +202,13 @@ internal object PetDialog {
                         }
                     }
                     if (CosmeticPresenter.visibleVariants(cosmetic).isNotEmpty()) {
-                        button(txt(CosmeticMenuTexts.VARIANTS_BUTTON)) { p, _ -> back(p) }
+                        button(txt(language, CosmeticMenuTexts.VARIANTS_BUTTON)) { p, _ -> back(p) }
                     }
                     PetAbility.entries.forEach { ability ->
                         val has = details?.abilities?.contains(ability) == true
                         // Usable only when this pet has the ability and is the one next to the player.
                         if (has && PetActions.hasAbility(player, ability)) {
-                            button(txt(CosmeticMenuTexts.petAbilityName(ability), CosmeticMenuTexts.WHITE)) { p, _ ->
+                            button(lit(CosmeticMenuTexts.petAbilityName(language, ability), CosmeticMenuTexts.WHITE)) { p, _ ->
                                 onMain {
                                     p.closeDialog()
                                     val done = when (ability) {
@@ -212,13 +221,13 @@ internal object PetDialog {
                             }
                         } else {
                             button(
-                                buttonText = txt(CosmeticMenuTexts.petAbilityName(ability), CosmeticMenuTexts.DARK_GRAY),
-                                buttonTooltip = txt(if (has) CosmeticMenuTexts.ABILITY_UNAVAILABLE else CosmeticMenuTexts.ABILITY_MISSING, CosmeticMenuTexts.GRAY),
+                                buttonText = lit(CosmeticMenuTexts.petAbilityName(language, ability), CosmeticMenuTexts.DARK_GRAY),
+                                buttonTooltip = txt(language, if (has) CosmeticMenuTexts.ABILITY_UNAVAILABLE else CosmeticMenuTexts.ABILITY_MISSING, CosmeticMenuTexts.GRAY),
                             ) { p, view -> open(p, cosmetic, back, view.getText(NAME_KEY)) }
                         }
                     }
                     exitAction {
-                        label(txt(CosmeticMenuTexts.CANCEL))
+                        label(txt(language, CosmeticMenuTexts.CANCEL))
                         action { playerCallback { p -> onMain { back(p) } } }
                     }
                 }
@@ -229,12 +238,12 @@ internal object PetDialog {
     private fun save(player: Player, back: (Player) -> Unit, settings: PetSettings) {
         player.launchAction(andThen = { back(player) }) {
             val result = CosmeticEquipService.savePetSettings(player.uuid, settings)
-            val failure = CosmeticMessages.settingsFailure(result)
+            val failure = CosmeticMessages.settingsFailure(player, result)
             if (failure != null) {
                 player.sendMessage(failure)
                 player.playFailure()
             } else {
-                player.sendMessage(CosmeticMenuTexts.success("Einstellungen gespeichert."))
+                player.sendMessage(CosmeticMenuTexts.success(player.menuLanguage, CosmeticMenuTexts.SETTINGS_SAVED))
             }
         }
     }
@@ -248,22 +257,23 @@ internal object EffectDialog {
         val settings = CosmeticPlayerCache[player.uuid]?.effectSettings(cosmetic.id) ?: EffectSettings(cosmetic.id)
         val resolved = CosmeticPresenter.resolve(player.uuid, cosmetic)
         val tintable = resolved.variant?.tintable ?: cosmetic.tintable
+        val language = player.menuLanguage
 
         player.closeInventory()
         player.showDialog(dialog {
             base {
-                title(txt(resolved.displayName))
+                title(lit(resolved.displayName(language)))
                 body {
                     item {
                         item(cosmeticIcon(cosmetic.slot, resolved.model, resolved.color))
-                        if (cosmetic.description.isNotBlank()) simpleDescription(txt(cosmetic.description, CosmeticMenuTexts.GRAY))
+                        if (cosmetic.description(language).isNotBlank()) simpleDescription(lit(cosmetic.description(language), CosmeticMenuTexts.GRAY))
                     }
                 }
                 input {
                     singleOption(MODE_KEY) {
-                        label(txt(CosmeticMenuTexts.EFFECT_MODE))
+                        label(txt(language, CosmeticMenuTexts.EFFECT_MODE))
                         EffectMode.entries.forEach { mode ->
-                            option(mode.name, txt(CosmeticMenuTexts.effectModeName(mode)), mode == settings.mode)
+                            option(mode.name, lit(CosmeticMenuTexts.effectModeName(language, mode)), mode == settings.mode)
                         }
                     }
                 }
@@ -271,15 +281,15 @@ internal object EffectDialog {
             type {
                 multiAction {
                     columns(2)
-                    button(txt(CosmeticMenuTexts.SAVE, CosmeticMenuTexts.GREEN)) { p, view ->
+                    button(txt(language, CosmeticMenuTexts.SAVE, CosmeticMenuTexts.GREEN)) { p, view ->
                         val mode = view.getText(MODE_KEY)?.let { key -> EffectMode.entries.firstOrNull { it.name == key } } ?: settings.mode
                         save(p, back, EffectSettings(cosmetic.id, mode))
                     }
                     if (tintable) {
-                        button(txt(CosmeticMenuTexts.CHANGE_COLOR)) { p, _ -> ColorDialog.open(p, cosmetic, back) }
+                        button(txt(language, CosmeticMenuTexts.CHANGE_COLOR)) { p, _ -> ColorDialog.open(p, cosmetic, back) }
                     }
                     exitAction {
-                        label(txt(CosmeticMenuTexts.CANCEL))
+                        label(txt(language, CosmeticMenuTexts.CANCEL))
                         action { playerCallback { p -> onMain { back(p) } } }
                     }
                 }
@@ -290,12 +300,12 @@ internal object EffectDialog {
     private fun save(player: Player, back: (Player) -> Unit, settings: EffectSettings) {
         player.launchAction(andThen = { back(player) }) {
             val result = CosmeticEquipService.saveEffectSettings(player.uuid, settings)
-            val failure = CosmeticMessages.settingsFailure(result)
+            val failure = CosmeticMessages.settingsFailure(player, result)
             if (failure != null) {
                 player.sendMessage(failure)
                 player.playFailure()
             } else {
-                player.sendMessage(CosmeticMenuTexts.success("Einstellungen gespeichert."))
+                player.sendMessage(CosmeticMenuTexts.success(player.menuLanguage, CosmeticMenuTexts.SETTINGS_SAVED))
             }
         }
     }

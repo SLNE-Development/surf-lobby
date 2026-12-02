@@ -7,6 +7,7 @@ import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.core.api.SurfCoreApi
 import dev.slne.surf.core.api.server.SurfServer
 import dev.slne.surf.core.api.server.state.SurfServerState
+import dev.slne.surf.lobby.core.client.i18n.sendTranslated
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendAlreadyConnecting
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendServerUnreachable
 import dev.slne.surf.lobby.core.client.lobby.platform.LobbyPlatform
@@ -57,10 +58,7 @@ object LobbySelectorService {
                         append(velocityMessage)
                     }
                 } else if (!result.isSuccessful()) {
-                    audience?.sendText {
-                        appendErrorPrefix()
-                        error("Du konntest nicht mit dem Server verbunden werden: ${result.status}")
-                    }
+                    audience?.sendTranslated("lobby.connect.failed", "status" to result.status.toString())
                 }
             } catch (e: CancellationException) {
                 throw e

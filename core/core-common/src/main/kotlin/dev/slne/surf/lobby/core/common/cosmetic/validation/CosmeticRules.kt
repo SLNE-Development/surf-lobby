@@ -40,6 +40,16 @@ object CosmeticRules {
     fun isValidVariantKey(key: String): Boolean = key.length <= VARIANT_KEY_MAX_LENGTH && KEY_PATTERN.matches(key)
 
     /**
+     * Form of the catalog texts (name, description, unlock hint of cosmetics and variants): a
+     * translation key of the `cosmetic` namespace, e.g. `cosmetic.catalog.chef-hat.name`. The texts
+     * themselves live in surf-core's translations (German and English); raw text is not allowed.
+     */
+    val TEXT_KEY_PATTERN: Regex = Regex("""^cosmetic(\.[a-z0-9][a-z0-9_-]*)+$""")
+
+    /** Whether [key] is a valid catalog text key (see [TEXT_KEY_PATTERN]). */
+    fun isValidTextKey(key: String): Boolean = TEXT_KEY_PATTERN.matches(key)
+
+    /**
      * The pet name to store for player input [raw]: trimmed, `null` if blank (= use the
      * cosmetic's name). Does not validate; see [isValidPetName].
      */

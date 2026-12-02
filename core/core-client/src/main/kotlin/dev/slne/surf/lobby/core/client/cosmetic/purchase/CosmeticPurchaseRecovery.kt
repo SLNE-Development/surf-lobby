@@ -1,7 +1,7 @@
 package dev.slne.surf.lobby.core.client.cosmetic.purchase
 
 import dev.slne.surf.api.core.util.logger
-import dev.slne.surf.core.api.transaction.Transaction
+import dev.slne.surf.core.api.transaction.SurfTransactionApi
 import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.rpc.cosmeticRpcService
@@ -75,7 +75,7 @@ object CosmeticPurchaseRecovery {
     }
 
     private suspend fun settle(purchase: CosmeticPurchase): Boolean {
-        val transaction = purchase.transactionId?.let { Transaction.byIdentifier(it) }
+        val transaction = purchase.transactionId?.let { SurfTransactionApi.findTransaction(it) }
         when (PurchaseOutcomes.recovery(purchase, transaction?.state)) {
             RecoveryAction.COMPLETE -> cosmeticRpcService.completePurchase(purchase.purchaseId)
             // Only if the transaction is still the one of the snapshot (see PurchaseOutcomes.recovery).

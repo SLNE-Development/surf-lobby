@@ -3,13 +3,16 @@ package dev.slne.surf.lobby.core.client.command
 import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.CommonComponents
 import dev.slne.surf.api.core.messages.adventure.buildText
+import dev.slne.surf.lobby.core.client.i18n.translate
+import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
 
 /**
  * One line of a command help: the full command line with its arguments ([usage], e.g.
- * `/parkour info <spieler>`), a short German [description] and the [permission] a sender needs to
- * see the line (`null`: every sender who may use the root command).
+ * `/parkour info <spieler>`), the translation key of a short [description] (a plain text without
+ * tags or placeholders) and the [permission] a sender needs to see the line (`null`: every sender who
+ * may use the root command).
  */
 data class HelpEntry(
     val usage: String,
@@ -27,25 +30,25 @@ class CommandHelp(
     val entries: List<HelpEntry>,
 ) {
     /**
-     * Renders the help for a sender who holds exactly the permissions [hasPermission] returns
+     * Renders the help for [receiver], who holds exactly the permissions [hasPermission] returns
      * `true` for.
      */
-    fun render(hasPermission: (String) -> Boolean): Component =
-        renderHelp(title, entries.filter { entry -> entry.permission?.let(hasPermission) ?: true })
+    fun render(receiver: Audience, hasPermission: (String) -> Boolean): Component =
+        renderHelp(receiver, title, entries.filter { entry -> entry.permission?.let(hasPermission) ?: true })
 
     companion object {
         /**
-         * Renders [entries] under [title]: one line per entry with the usage (clicking it puts the
-         * command into the chat) and its description.
+         * Renders [entries] under [title] for [receiver]: one line per entry with the usage (clicking
+         * it puts the command into the chat) and its description.
          */
-        fun renderHelp(title: String, entries: List<HelpEntry>): Component = buildText {
+        fun renderHelp(receiver: Audience, title: String, entries: List<HelpEntry>): Component = buildText {
             appendInfoPrefix()
             primary(title.toSmallCaps(), TextDecoration.BOLD)
 
             if (entries.isEmpty()) {
                 appendNewline()
                 appendInfoPrefix()
-                info(CommandMessages.NOTHING_AVAILABLE)
+                append(receiver.translate(CommandMessages.NOTHING_AVAILABLE))
                 return@buildText
             }
 
@@ -56,11 +59,11 @@ class CommandHelp(
                 appendSpace()
                 append {
                     variableKey(entry.usage)
-                    hoverEvent(buildText { info("Klicke, um den Befehl einzufügen.") })
+                    hoverEvent(receiver.translate("lobby.help.click-to-insert"))
                     clickSuggestsCommand(suggestionOf(entry.usage))
                 }
                 spacer(" - ")
-                info(entry.description)
+                append(receiver.translate(entry.description))
             }
         }
 

@@ -10,8 +10,8 @@ object CosmeticFixtures {
     val chefHat = Cosmetic(
         id = "chef_hat",
         slot = CosmeticSlot.HEAD,
-        name = "Kochmütze",
-        description = "Für Meisterköche",
+        nameKey = "cosmetic.catalog.chef_hat.name",
+        descriptionKey = "cosmetic.catalog.chef_hat.description",
         rarity = CosmeticRarity.RARE,
         model = "surf:chef_hat",
         tintable = true,
@@ -24,7 +24,7 @@ object CosmeticFixtures {
             CosmeticVariant(
                 cosmeticId = "chef_hat",
                 key = "gold",
-                name = "Goldene Kochmütze",
+                nameKey = "cosmetic.catalog.chef_hat.gold.name",
                 model = "surf:chef_hat_gold",
                 unlockType = UnlockType.PURCHASE,
                 price = 250,
@@ -32,7 +32,7 @@ object CosmeticFixtures {
             CosmeticVariant(
                 cosmeticId = "chef_hat",
                 key = "veteran",
-                name = "Veteranen-Kochmütze",
+                nameKey = "cosmetic.catalog.chef_hat.veteran.name",
                 unlockType = UnlockType.PLAYTIME,
                 playtimeHours = 100,
             ),
@@ -42,7 +42,7 @@ object CosmeticFixtures {
     val cat = Cosmetic(
         id = "cat",
         slot = CosmeticSlot.PET,
-        name = "Katze",
+        nameKey = "cosmetic.catalog.cat.name",
         unlockType = UnlockType.FREE,
         pet = PetDetails(entityType = "minecraft:cat", canBeBaby = true, abilities = setOf(PetAbility.SHOULDER)),
     )
@@ -50,7 +50,7 @@ object CosmeticFixtures {
     val flameRing = Cosmetic(
         id = "flame_ring",
         slot = CosmeticSlot.PARTICLE,
-        name = "Flammenring",
+        nameKey = "cosmetic.catalog.flame_ring.name",
         unlockType = UnlockType.PREMIUM,
         effect = EffectDetails(EffectShape.SINE_RING, "minecraft:flame", radius = 1.2f, height = 0.5f, density = 12),
     )
@@ -58,16 +58,16 @@ object CosmeticFixtures {
     val grapple = Cosmetic(
         id = "grapple",
         slot = CosmeticSlot.GADGET,
-        name = "Enterhaken",
+        nameKey = "cosmetic.catalog.grapple.name",
         unlockType = UnlockType.GRANT,
-        unlockHint = "Gewinne ein Event",
+        unlockHintKey = "cosmetic.catalog.grapple.unlock-hint",
         gadget = GadgetDetails(GadgetType.GRAPPLE, cooldownSeconds = 5, maxRange = 20),
     )
 
     val title = Cosmetic(
         id = "builder_title",
         slot = CosmeticSlot.TITLE,
-        name = "Baumeister",
+        nameKey = "cosmetic.catalog.builder_title.name",
         unlockType = UnlockType.PLAYTIME,
         playtimeHours = 10,
         title = TitleDetails("Baumeister", CosmeticColor.fromHex("#FFAA00")),
@@ -76,7 +76,7 @@ object CosmeticFixtures {
     val wave = Cosmetic(
         id = "wave",
         slot = CosmeticSlot.EMOTE,
-        name = "Winken",
+        nameKey = "cosmetic.catalog.wave.name",
         unlockType = UnlockType.FREE,
         emote = EmoteDetails(""),
     )
@@ -84,7 +84,7 @@ object CosmeticFixtures {
     val trophy = Cosmetic(
         id = "event_winner_2026",
         slot = CosmeticSlot.TROPHY,
-        name = "Eventsieger 2026",
+        nameKey = "cosmetic.catalog.event_winner_2026.name",
         unlockType = UnlockType.GRANT,
     )
 

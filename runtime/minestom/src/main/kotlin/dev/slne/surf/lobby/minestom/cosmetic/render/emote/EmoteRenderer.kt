@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.minestom.cosmetic.render.emote
 
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.minestom.cosmetic.render.core.Motion
 import dev.slne.surf.lobby.minestom.cosmetic.render.core.OwnedEntities
@@ -26,7 +27,7 @@ internal object EmoteRenderer {
 
     fun play(player: Player, emote: Cosmetic, tick: Long) {
         remove(player)
-        val glyph = emote.emote?.glyph?.takeIf { it.isNotBlank() } ?: emote.name
+        val glyph = emote.emote?.glyph?.takeIf { it.isNotBlank() } ?: emote.displayName("de")
         val height = if (TitleRenderer.hasTitle(player)) 0.95 else 0.62
         val display = textDisplay { meta ->
             meta.text = Component.text(glyph, NamedTextColor.WHITE)

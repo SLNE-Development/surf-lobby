@@ -30,7 +30,7 @@ class RenderLogicTest {
 
     private fun resolved(slot: CosmeticSlot, model: String?, tintable: Boolean = false, color: String? = null): ResolvedCosmetic {
         val cosmetic = Cosmetic(
-            id = "test", slot = slot, name = "Test", model = model, tintable = tintable,
+            id = "test", slot = slot, nameKey = "cosmetic.catalog.test.name", model = model, tintable = tintable,
             defaultColor = color?.let(CosmeticColor::fromHex), unlockType = UnlockType.FREE,
         )
         return ResolvedCosmetic.resolve(cosmetic, null as CosmeticStyle?) { true }

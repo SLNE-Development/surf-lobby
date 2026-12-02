@@ -20,7 +20,7 @@ class ResolvedCosmeticTest {
         assertNull(resolved.variant)
         assertEquals("surf:hat", resolved.model)
         assertEquals(white, resolved.color)
-        assertEquals("Hat", resolved.displayName)
+        assertEquals("cosmetic.catalog.hat.name", resolved.displayName("de"))
     }
 
     @Test
@@ -35,7 +35,7 @@ class ResolvedCosmeticTest {
         assertEquals(gold, resolved.variant)
         assertEquals("surf:hat_gold", resolved.model)
         assertNull(resolved.color)
-        assertEquals("Gold", resolved.displayName)
+        assertEquals("cosmetic.catalog.hat.gold.name", resolved.displayName("de"))
     }
 
     @Test

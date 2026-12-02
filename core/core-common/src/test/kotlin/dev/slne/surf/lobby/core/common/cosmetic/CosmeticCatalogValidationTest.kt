@@ -5,6 +5,7 @@ import dev.slne.surf.lobby.core.common.cosmetic.CosmeticFixtures.NOW
 import dev.slne.surf.lobby.core.common.cosmetic.CosmeticFixtures.catalog
 import dev.slne.surf.lobby.core.common.cosmetic.CosmeticFixtures.chefHat
 import dev.slne.surf.lobby.core.common.cosmetic.CosmeticFixtures.flameRing
+import dev.slne.surf.lobby.core.common.cosmetic.CosmeticFixtures.grapple
 import dev.slne.surf.lobby.core.common.cosmetic.CosmeticFixtures.trophy
 import dev.slne.surf.lobby.core.common.cosmetic.validation.CosmeticCatalogValidation
 import org.junit.jupiter.api.Assertions.*
@@ -69,8 +70,21 @@ class CosmeticCatalogValidationTest {
 
     @Test
     fun `ids names and lengths are checked`() {
-        assertEquals(listOf("id", "name"), paths(chefHat.copy(id = "Chef Hat", name = " ", variants = emptyList())))
-        assertEquals(listOf("description"), paths(chefHat.copy(description = "x".repeat(256))))
+        assertEquals(listOf("id", "nameKey"), paths(chefHat.copy(id = "Chef Hat", nameKey = " ", variants = emptyList())))
+        assertEquals(listOf("descriptionKey"), paths(chefHat.copy(descriptionKey = "cosmetic." + "x".repeat(256))))
+    }
+
+    @Test
+    fun `catalog texts are translation keys only`() {
+        assertEquals(listOf("nameKey"), paths(chefHat.copy(nameKey = "Kochmütze")))
+        assertEquals(listOf("nameKey"), paths(chefHat.copy(nameKey = "parkour.menu.title")))
+        assertEquals(listOf("descriptionKey"), paths(chefHat.copy(descriptionKey = "Für Meisterköche")))
+        assertEquals(listOf("unlockHintKey"), paths(grapple.copy(unlockHintKey = "Gewinne ein Event")))
+        assertEquals(
+            listOf("variants[gold].nameKey"),
+            paths(chefHat.copy(variants = chefHat.variants.map { if (it.key == "gold") it.copy(nameKey = "Gold") else it })),
+        )
+        assertEquals(emptyList<String>(), paths(chefHat.copy(descriptionKey = "")))
     }
 
     @Test

@@ -41,10 +41,12 @@ import net.minestom.server.entity.Player
 import net.minestom.server.item.ItemStack
 import net.minestom.server.item.Material
 import net.minestom.server.sound.SoundEvent
+import java.util.*
 
 /**
  * The navigator: a resource pack background with invisible, labelled buttons for the survival and
  * event server (S, E), the lobby selector (L), the spawn (P), the rules (R) and the wardrobe (C).
+ * The labels are rendered for the player who opens it.
  */
 object NavigatorView : View() {
     override fun onInit(config: ViewConfigBuilder) {
@@ -61,7 +63,9 @@ object NavigatorView : View() {
     }
 
     override fun onFirstRender(render: RenderContext) {
-        render.layoutSlot('S').withItem(survivalServerItem()).onClick { click ->
+        val uuid = render.player.uuid
+
+        render.layoutSlot('S').withItem(survivalServerItem(uuid)).onClick { click ->
             val player = click.player
             player.closeInventory()
 
@@ -73,7 +77,7 @@ object NavigatorView : View() {
             player.teleportWithSound(LobbyLocations.SURVIVAL_TELEPORT.toPos(), pitch = 2.0f)
         }
 
-        render.layoutSlot('E').withItem(eventServerItem()).onClick { click ->
+        render.layoutSlot('E').withItem(eventServerItem(uuid)).onClick { click ->
             val player = click.player
             player.closeInventory()
 
@@ -96,11 +100,11 @@ object NavigatorView : View() {
             player.teleportWithSound(LobbyLocations.EVENT_TELEPORT.toPos(), pitch = 2.0f)
         }
 
-        render.layoutSlot('L').withItem(labeledInvisibleItem(NavigatorContents.lobbySelectorName)).onClick { click ->
+        render.layoutSlot('L').withItem(labeledInvisibleItem(NavigatorContents.lobbySelectorName(uuid))).onClick { click ->
             click.openForPlayer(lobbySelectorView)
         }
 
-        render.layoutSlot('P').withItem(labeledInvisibleItem(NavigatorContents.spawnName)).onClick { click ->
+        render.layoutSlot('P').withItem(labeledInvisibleItem(NavigatorContents.spawnName(uuid))).onClick { click ->
             val player = click.player
             player.closeInventory()
             player.teleportToSpawn().thenRun {
@@ -108,24 +112,24 @@ object NavigatorView : View() {
             }
         }
 
-        render.layoutSlot('R').withItem(labeledInvisibleItem(NavigatorContents.rulesName)).onClick { click ->
+        render.layoutSlot('R').withItem(labeledInvisibleItem(NavigatorContents.rulesName(uuid))).onClick { click ->
             val player = click.player
             player.closeInventory()
             player.sendNavigatorRules()
         }
 
-        render.layoutSlot('C').withItem(labeledInvisibleItem(NavigatorContents.wardrobeName)).onClick { click ->
+        render.layoutSlot('C').withItem(labeledInvisibleItem(NavigatorContents.wardrobeName(uuid))).onClick { click ->
             val player = click.player
             player.closeInventory()
             openWardrobe(player)
         }
     }
 
-    private fun survivalServerItem() =
-        labeledInvisibleItem(NavigatorContents.survivalServerName, NavigatorContents.survivalServerLore())
+    private fun survivalServerItem(uuid: UUID) =
+        labeledInvisibleItem(NavigatorContents.survivalServerName, NavigatorContents.survivalServerLore(uuid))
 
-    private fun eventServerItem() =
-        labeledInvisibleItem(NavigatorContents.eventServerName(), NavigatorContents.eventServerLore())
+    private fun eventServerItem(uuid: UUID) =
+        labeledInvisibleItem(NavigatorContents.eventServerName(), NavigatorContents.eventServerLore(uuid))
 }
 
 /**
@@ -140,10 +144,10 @@ val lobbySelectorView = paginatedSurfView("Lobbies") {
             NavigatorContents.lobbyServers()
         }
 
-        elementFactory { _, builder, _, server ->
+        elementFactory { context, builder, _, server ->
             builder.withItem(Material.RECOVERY_COMPASS) {
                 displayName(NavigatorContents.lobbyServerName(server))
-                lore(*NavigatorContents.lobbyServerLore(server).toTypedArray())
+                lore(*NavigatorContents.lobbyServerLore(context.player.uuid, server).toTypedArray())
             }.onItemClick {
                 LobbySelectorService.connect(this.player.uuid, server)
             }
@@ -157,10 +161,11 @@ val lobbySelectorView = paginatedSurfView("Lobbies") {
     }
 
     onFirstRender {
+        val uuid = player.uuid
         if (NavigatorContents.lobbyServers().isEmpty()) {
             slot(5, 2) {
                 withItem(Material.BARRIER) {
-                    displayName(NavigatorContents.noLobbyAvailableName)
+                    displayName(NavigatorContents.noLobbyAvailableName(uuid))
                 }
             }
         }

@@ -9,6 +9,7 @@ import dev.slne.surf.lobby.microservice.LobbySchemas
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticSqlChecks.AVAILABILITY_RULE
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticSqlChecks.PLAYTIME_RULE
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticSqlChecks.PRICE_RULE
+import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticSqlChecks.textKey
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticSqlChecks.TROPHY_RULE
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticSqlChecks.colorFormat
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticSqlChecks.compare
@@ -54,6 +55,9 @@ object CosmeticTable : Table(table("cosmetic")) {
         checkSql("cosmetic_rarity_check", enumIn("rarity", CosmeticRarity.entries))
         checkSql("cosmetic_unlock_type_check", enumIn("unlock_type", UnlockType.entries))
         checkSql("cosmetic_name_not_blank", notBlank("name"))
+        checkSql("cosmetic_name_key", textKey("name"))
+        checkSql("cosmetic_description_key", textKey("description", allowEmpty = true))
+        checkSql("cosmetic_unlock_hint_key", textKey("unlock_hint"))
         checkSql("cosmetic_default_color_format", colorFormat("default_color"))
         checkSql("cosmetic_price_rule", PRICE_RULE)
         checkSql("cosmetic_playtime_rule", PLAYTIME_RULE)
@@ -91,6 +95,9 @@ object CosmeticVariantTable : Table(table("cosmetic_variant")) {
         checkSql("cosmetic_variant_key_format", keyFormat("variant_key"))
         checkSql("cosmetic_variant_unlock_type_check", enumIn("unlock_type", UnlockType.entries))
         checkSql("cosmetic_variant_name_not_blank", notBlank("name"))
+        checkSql("cosmetic_variant_name_key", textKey("name"))
+        checkSql("cosmetic_variant_description_key", textKey("description", allowEmpty = true))
+        checkSql("cosmetic_variant_unlock_hint_key", textKey("unlock_hint"))
         checkSql("cosmetic_variant_default_color_format", colorFormat("default_color"))
         checkSql("cosmetic_variant_price_rule", PRICE_RULE)
         checkSql("cosmetic_variant_playtime_rule", PLAYTIME_RULE)

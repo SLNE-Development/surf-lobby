@@ -17,15 +17,19 @@ import java.time.Instant
  * `surf.lobby.cosmetic.use.<id>` and it is unlocked for them (see [UnlockType]).
  *
  * @property id unique, `[a-z0-9][a-z0-9_-]*`, at most 64 characters; part of permission nodes
- * @property name display name (MiniMessage is not interpreted), at most 64 characters
- * @property description at most 255 characters, may be empty
+ * @property nameKey translation key of the display name (`cosmetic.catalog.<id>.name`), at most
+ *   64 characters; catalog texts are translation keys only (German and English in surf-core's
+ *   translations), never raw text
+ * @property descriptionKey translation key of the description, at most 255 characters, empty =
+ *   no description
  * @property model the `item_model` / equippable asset id (`namespace:path`), `null` to use the
  *   fallback icon of the slot
  * @property tintable whether players may choose a colour ([CosmeticStyle.color])
  * @property defaultColor the colour used when the player chose none (only meaningful if [tintable])
  * @property price price in Funken, set exactly when [unlockType] is [UnlockType.PURCHASE] (> 0)
  * @property playtimeHours set exactly when [unlockType] is [UnlockType.PLAYTIME] (> 0)
- * @property unlockHint short text telling players how to get a [UnlockType.GRANT] cosmetic
+ * @property unlockHintKey translation key of a short text telling players how to get a
+ *   [UnlockType.GRANT] cosmetic
  * @property availableFrom start of the sale window (inclusive), `null` = no start
  * @property availableUntil end of the sale window (exclusive), `null` = no end. The window only
  *   restricts purchasing; owned cosmetics stay usable outside of it.
@@ -39,8 +43,8 @@ import java.time.Instant
 data class Cosmetic(
     val id: String,
     val slot: CosmeticSlot,
-    val name: String,
-    val description: String = "",
+    val nameKey: String,
+    val descriptionKey: String = "",
     val rarity: CosmeticRarity = CosmeticRarity.COMMON,
     val model: String? = null,
     val tintable: Boolean = false,
@@ -48,7 +52,7 @@ data class Cosmetic(
     val unlockType: UnlockType,
     val price: Long? = null,
     val playtimeHours: Int? = null,
-    val unlockHint: String? = null,
+    val unlockHintKey: String? = null,
     val availableFrom: SerializableInstant? = null,
     val availableUntil: SerializableInstant? = null,
     val sortOrder: Int = 0,
@@ -103,8 +107,8 @@ data class Cosmetic(
 data class CosmeticVariant(
     val cosmeticId: String,
     val key: String,
-    val name: String,
-    val description: String = "",
+    val nameKey: String,
+    val descriptionKey: String = "",
     val model: String? = null,
     val petVariant: String? = null,
     val tintable: Boolean = false,
@@ -112,7 +116,7 @@ data class CosmeticVariant(
     val unlockType: UnlockType,
     val price: Long? = null,
     val playtimeHours: Int? = null,
-    val unlockHint: String? = null,
+    val unlockHintKey: String? = null,
     val sortOrder: Int = 0,
     val published: Boolean = true,
     val enabled: Boolean = true,

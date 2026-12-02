@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.core.client.cosmetic.service
 
+import dev.slne.surf.lobby.core.client.i18n.language
 import dev.slne.surf.core.api.playtime.SurfPlaytimeApi
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticUnlock
@@ -47,7 +48,7 @@ object PlaytimeClaims {
 /**
  * Unlocks PLAYTIME cosmetics: reads the player's total playtime from surf-core, lets the
  * microservice grant everything reached (`claimPlaytime`) and announces every new unlock in the
- * chat with a sound ("Freigeschaltet: <Name> für <n> Stunden Spielzeit!").
+ * chat with a sound (`cosmetic.unlock.playtime`).
  *
  * Runs when a player joins and when the wardrobe opens ([claimIfDue], at most once a minute).
  */
@@ -97,9 +98,9 @@ object CosmeticPlaytimeService {
         val audience = CosmeticPlatform.audience(playerUuid) ?: return
         for (unlock in unlocks) {
             val cosmetic = CosmeticCatalog[unlock.cosmeticId]
-            val name = cosmetic?.let { CosmeticMessages.displayName(it, unlock.variantKey?.let(it::variant)) } ?: unlock.cosmeticId
+            val name = cosmetic?.let { CosmeticMessages.displayName(audience.language(), it, unlock.variantKey?.let(it::variant)) } ?: unlock.cosmeticId
             val hours = PlaytimeClaims.requiredHours(cosmetic, unlock)
-            audience.sendMessage(if (hours != null) CosmeticMessages.unlockedByPlaytime(name, hours) else CosmeticMessages.unlocked(name))
+            audience.sendMessage(if (hours != null) CosmeticMessages.unlockedByPlaytime(audience, name, hours) else CosmeticMessages.unlocked(audience, name))
             CosmeticSounds.playUnlock(audience)
         }
     }

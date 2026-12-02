@@ -27,7 +27,7 @@ enum class EntryState {
     /** Only granted (events, admins); shows the unlock hint. */
     GRANT_ONLY,
 
-    /** Published but switched off ("Vorübergehend deaktiviert"). */
+    /** Published but switched off ("temporarily disabled"). */
     DISABLED,
 
     /** Neither usable nor obtainable now (outside the sale window, no use permission). */
@@ -149,11 +149,11 @@ object CosmeticMenuStates {
     }
 }
 
-/** The filter of a category: every entry, only owned ones or only missing ones. */
-enum class MenuFilter(val label: String) {
-    ALL("Alle"),
-    OWNED("Besessen"),
-    MISSING("Fehlend");
+/** The filter of a category: every entry, only owned ones or only missing ones; [key] of its name. */
+enum class MenuFilter(val key: String) {
+    ALL("cosmetic.filter.all"),
+    OWNED("cosmetic.filter.owned"),
+    MISSING("cosmetic.filter.missing");
 
     /** The filter after this one when the button is clicked (cycles). */
     fun next(): MenuFilter = entries[(ordinal + 1) % entries.size]
@@ -222,12 +222,12 @@ object MenuInputs {
         /** Accepted; [name] is normalised (`null` for a pet: use the cosmetic's name). */
         data class Valid(val name: String?) : NameInput
 
-        /** Rejected; [message] tells the player why. */
-        data class Invalid(val message: String) : NameInput
+        /** Rejected; the text of [messageKey] tells the player why. */
+        data class Invalid(val messageKey: String) : NameInput
     }
 
-    const val PET_NAME_RULE = "Der Name muss 1 bis 16 Zeichen lang sein und darf keine Steuer- oder Farbzeichen enthalten."
-    const val OUTFIT_NAME_RULE = "Der Name muss 1 bis 24 Zeichen lang sein und darf keine Steuer- oder Farbzeichen enthalten."
+    const val PET_NAME_RULE = "cosmetic.dialog.pet-name-rule"
+    const val OUTFIT_NAME_RULE = "cosmetic.dialog.outfit-name-rule"
 
     /**
      * A pet name: blank means the cosmetic's name. Only length and characters are checked; there

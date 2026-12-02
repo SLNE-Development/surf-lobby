@@ -4,6 +4,7 @@ import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticColor
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticStyle
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticVariant
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.displayName
 
 /**
  * What a renderer shows for an equipped cosmetic: the cosmetic with the player's style applied
@@ -24,8 +25,8 @@ data class ResolvedCosmetic(
 ) {
     val cosmeticId: String get() = cosmetic.id
 
-    /** The name to show: the variant's name if one is selected, else the cosmetic's. */
-    val displayName: String get() = variant?.name ?: cosmetic.name
+    /** The name to show in [language]: the variant's name if one is selected, else the cosmetic's. */
+    fun displayName(language: String): String = variant?.displayName(language) ?: cosmetic.displayName(language)
 
     companion object {
         /**
