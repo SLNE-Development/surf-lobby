@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.api
 
+import dev.slne.surf.lobby.api.cosmetic.SurfCosmeticApi
 import dev.slne.surf.lobby.api.lobby.SurfLobbyCoreApi
 import java.util.*
 
@@ -19,4 +20,7 @@ object SurfLobbyApi {
 
     /** The lobby itself: navigator, player visibility and spawn (lobby servers only). */
     val lobby: SurfLobbyCoreApi get() = SurfLobbyCoreApi.INSTANCE
+
+    /** Cosmetics and trophies (lobby servers only). */
+    val cosmetics: SurfCosmeticApi get() = SurfCosmeticApi.INSTANCE
 }

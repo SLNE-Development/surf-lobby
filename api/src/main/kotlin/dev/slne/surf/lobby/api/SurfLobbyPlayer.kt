@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.api
 
+import dev.slne.surf.lobby.api.cosmetic.CosmeticCapability
 import dev.slne.surf.lobby.api.lobby.LobbyCapability
 import java.util.*
 
@@ -20,4 +21,5 @@ import java.util.*
  */
 @JvmInline
 value class SurfLobbyPlayer(override val uuid: UUID) :
-    LobbyCapability
+    LobbyCapability,
+    CosmeticCapability
