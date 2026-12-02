@@ -7,11 +7,11 @@ import java.text.DecimalFormatSymbols
 import java.util.*
 
 /**
- * The lobby currency "Funken": the surf-transaction currency [CURRENCY_NAME] without decimals,
+ * The lobby currency "Funken": the surf-core transaction currency [CURRENCY_NAME] without decimals,
  * sold at [PER_EURO] Funken per euro. Prices in the cosmetic catalog are whole Funken.
  */
 object Funken {
-    /** Name of the surf-transaction currency (`Currency.byName(CURRENCY_NAME)`). */
+    /** Name of the surf-core transaction currency (`Currency.byName(CURRENCY_NAME)`). */
     const val CURRENCY_NAME = "funken"
 
     /** How many Funken one euro buys. */
@@ -25,7 +25,7 @@ object Funken {
     /** The Funken [euro] buys, rounded down to whole Funken, e.g. `4.99` -> `499`. */
     fun fromEuro(euro: BigDecimal): Long = euro.multiply(BigDecimal.valueOf(PER_EURO)).setScale(0, RoundingMode.DOWN).longValueExact()
 
-    /** [funken] as the amount sent to surf-transaction (scale 0). */
+    /** [funken] as the amount sent to surf-core transactions (scale 0). */
     fun toAmount(funken: Long): BigDecimal = BigDecimal.valueOf(funken)
 
     /** `1.500 Funken`, `1 Funke` (German grouping). */

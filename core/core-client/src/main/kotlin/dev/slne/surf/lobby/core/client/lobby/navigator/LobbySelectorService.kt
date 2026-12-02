@@ -4,9 +4,9 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.sksamuel.aedile.core.expireAfterWrite
 import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.core.util.logger
-import dev.slne.surf.core.api.common.SurfCoreApi
-import dev.slne.surf.core.api.common.server.SurfServer
-import dev.slne.surf.core.api.common.server.state.SurfServerState
+import dev.slne.surf.core.api.SurfCoreApi
+import dev.slne.surf.core.api.server.SurfServer
+import dev.slne.surf.core.api.server.state.SurfServerState
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendAlreadyConnecting
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendServerUnreachable
 import dev.slne.surf.lobby.core.client.lobby.platform.LobbyPlatform
@@ -46,9 +46,9 @@ object LobbySelectorService {
 
         LobbyPlatform.launch {
             try {
-                val surfPlayer = SurfCoreApi.getPlayer(playerUuid)
+                val surfPlayer = SurfCoreApi.player(playerUuid).takeIf { it.isOnline }
                     ?: error("SurfPlayer for player $playerUuid not found")
-                val result = SurfCoreApi.sendPlayerAwaiting(surfPlayer, updated)
+                val result = surfPlayer.send(updated)
                 val velocityMessage = result.velocityMessage
 
                 if (velocityMessage != null) {

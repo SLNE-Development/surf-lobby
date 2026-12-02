@@ -3,6 +3,7 @@ package dev.slne.surf.lobby.minestom.cosmetic.render.core
 import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.api.minestom.extension.editEntityMeta
 import dev.slne.surf.api.minestom.permission.hasPermission
+import dev.slne.surf.core.api.friends.SurfFriendsApi
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticColor
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.core.client.cosmetic.access.ResolvedCosmetic
@@ -12,7 +13,6 @@ import dev.slne.surf.lobby.core.client.cosmetic.render.Vec3
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
 import dev.slne.surf.lobby.core.client.lobby.visibility.PlayerVisibilityStates
 import dev.slne.surf.lobby.core.client.lobby.visibility.shows
-import dev.slne.surf.player.api.friends.SurfFriendsApi
 import net.kyori.adventure.sound.Sound
 import net.minestom.server.component.DataComponents
 import net.minestom.server.coordinate.Point

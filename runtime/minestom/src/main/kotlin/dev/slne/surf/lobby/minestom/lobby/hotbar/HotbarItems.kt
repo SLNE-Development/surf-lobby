@@ -3,6 +3,7 @@ package dev.slne.surf.lobby.minestom.lobby.hotbar
 import dev.slne.surf.api.core.messages.adventure.playSound
 import dev.slne.surf.api.minestom.builder.buildItem
 import dev.slne.surf.api.minestom.inventory.framework.open
+import dev.slne.surf.core.api.profile.SurfProfileApi
 import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
 import dev.slne.surf.lobby.core.client.lobby.hook.LobbyHooks
 import dev.slne.surf.lobby.core.client.lobby.hotbar.HotbarSlots
@@ -15,7 +16,6 @@ import dev.slne.surf.lobby.core.client.lobby.pushback.PushbackStates
 import dev.slne.surf.lobby.core.client.lobby.visibility.PlayerVisibilityStates
 import dev.slne.surf.lobby.minestom.lobby.navigator.NavigatorView
 import dev.slne.surf.lobby.minestom.lobby.visibility.VisibilityService
-import dev.slne.surf.player.api.profile.SurfProfileApi
 import net.kyori.adventure.text.format.TextColor
 import net.minestom.server.component.DataComponents
 import net.minestom.server.entity.Player
@@ -168,7 +168,7 @@ object WardrobeHotbarItem : HotbarItem(HotbarSlots.WARDROBE, "wardrobe") {
     }
 }
 
-/** Opens the surf-player profile menu; shows the player's own head. */
+/** Opens the surf-core profile menu; shows the player's own head. */
 object ProfileHotbarItem : HotbarItem(HotbarSlots.PROFILE, "profile") {
     override fun buildFor(player: Player) = buildItem(Material.PLAYER_HEAD) {
         player.skin?.let { builder.set(DataComponents.PROFILE, ResolvableProfile(it)) }

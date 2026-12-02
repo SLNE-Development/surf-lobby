@@ -326,7 +326,7 @@ the microservice.
 | `cosmetic_id` | `varchar(64)` | no | (no FK) |
 | `variant_key` | `varchar(32)` | yes | (`NULL` = base cosmetic) |
 | `price` | `bigint` | no | (catalog price at creation) |
-| `transaction_id` | `uuid` | yes | (surf-transaction id, once attached) |
+| `transaction_id` | `uuid` | yes | (surf-core transaction id, once attached) |
 | `state` | `varchar(16)` | no | |
 | `created_at` | `timestamptz` | no | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamptz` | no | `CURRENT_TIMESTAMP` |

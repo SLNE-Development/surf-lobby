@@ -94,7 +94,7 @@ interface CosmeticRpcService {
     suspend fun createPurchase(purchaseId: UUID, playerUuid: UUID, cosmeticId: String, variantKey: String?): PurchaseStart
 
     /**
-     * Step 2, called inside the surf-transaction pending-withdrawal decision: stores
+     * Step 2, called inside the surf-core pending-withdrawal decision: stores
      * [transactionId] and grants ownership (source PURCHASE, with the purchase id) in the same
      * database transaction. The state stays PENDING. Idempotent for the same [transactionId].
      */

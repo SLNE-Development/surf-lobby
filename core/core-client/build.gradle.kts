@@ -6,7 +6,6 @@ plugins {
 }
 
 surfCoreApi {
-    withCoreCommon()
     withSurfRedis()
 }
 
@@ -21,8 +20,9 @@ dependencies {
     implementation("dev.slne.surf.event:surf-event-base-server-state:+")
     implementation("dev.slne.surf.event.data:surf-event-data-source:+")
 
-    compileOnly(libs.surf.player.api)
-    compileOnly(libs.surf.transaction.api)
+    // surf-core (servers, profiles, settings, queue, playtime, transactions); provided at runtime
+    // by the surf-core-minestom plugin.
+    compileOnly(libs.surf.core.api.common)
 }
 
 sourceSets.test {

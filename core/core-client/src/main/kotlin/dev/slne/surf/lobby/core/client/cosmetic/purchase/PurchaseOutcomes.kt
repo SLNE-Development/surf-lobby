@@ -1,13 +1,13 @@
 package dev.slne.surf.lobby.core.client.cosmetic.purchase
 
+import dev.slne.surf.core.api.transaction.PendingTransactionResult
+import dev.slne.surf.core.api.transaction.TransactionState
+import dev.slne.surf.core.api.transaction.transactional.PendingExecutionDecision
+import dev.slne.surf.core.api.transaction.transactional.PendingExecutionResult
 import dev.slne.surf.lobby.api.cosmetic.result.PurchaseResult
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.CosmeticPurchase
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.PurchaseState
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.PurchaseUpdateResult
-import dev.slne.surf.transaction.api.transaction.PendingTransactionResult
-import dev.slne.surf.transaction.api.transaction.TransactionState
-import dev.slne.surf.transaction.api.transactional.PendingExecutionDecision
-import dev.slne.surf.transaction.api.transactional.PendingExecutionResult
 
 /** What `attachPurchaseTransaction` answered inside the pending-withdrawal decision. */
 enum class AttachOutcome {
@@ -109,7 +109,7 @@ object PurchaseOutcomes {
 
     /**
      * What the recovery job does with the stale [purchase] whose transaction is in
-     * [transactionState] (`null`: no transaction attached, or surf-transaction does not know it).
+     * [transactionState] (`null`: no transaction attached, or surf-core does not know it).
      */
     fun recovery(purchase: CosmeticPurchase, transactionState: TransactionState?): RecoveryAction {
         if (purchase.state != PurchaseState.PENDING) return RecoveryAction.WAIT

@@ -3,6 +3,5 @@ plugins {
 }
 
 surfCoreApi {
-    withCoreCommon()
     withSurfRedis()
 }

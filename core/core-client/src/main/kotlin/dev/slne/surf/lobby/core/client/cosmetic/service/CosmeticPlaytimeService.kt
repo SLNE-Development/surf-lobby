@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.core.client.cosmetic.service
 
+import dev.slne.surf.core.api.playtime.SurfPlaytimeApi
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticUnlock
 import dev.slne.surf.lobby.api.cosmetic.model.UnlockType
@@ -10,7 +11,6 @@ import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.player.UnlockLookup
 import dev.slne.surf.lobby.core.client.cosmetic.rpc.cosmeticRpcService
-import dev.slne.surf.player.api.playtime.SurfPlaytimeApi
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
@@ -44,7 +44,7 @@ object PlaytimeClaims {
 }
 
 /**
- * Unlocks PLAYTIME cosmetics: reads the player's total playtime from surf-player, lets the
+ * Unlocks PLAYTIME cosmetics: reads the player's total playtime from surf-core, lets the
  * microservice grant everything reached (`claimPlaytime`) and announces every new unlock in the
  * chat with a sound ("Freigeschaltet: <Name> für <n> Stunden Spielzeit!").
  *

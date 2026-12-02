@@ -2,6 +2,7 @@ package dev.slne.surf.lobby.minestom.lobby.visibility
 
 import dev.slne.surf.api.minestom.permission.hasPermission
 import dev.slne.surf.api.minestom.visibility.PlayerVisibility
+import dev.slne.surf.core.api.friends.SurfFriendsApi
 import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendVisibilityChanged
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
@@ -10,7 +11,6 @@ import dev.slne.surf.lobby.core.client.lobby.visibility.next
 import dev.slne.surf.lobby.core.client.lobby.visibility.shows
 import dev.slne.surf.lobby.minestom.lobby.hotbar.VisibilityHotbarItem
 import dev.slne.surf.lobby.minestom.lobby.hotbar.playClickSound
-import dev.slne.surf.player.api.friends.SurfFriendsApi
 import net.minestom.server.entity.Player
 import java.util.*
 

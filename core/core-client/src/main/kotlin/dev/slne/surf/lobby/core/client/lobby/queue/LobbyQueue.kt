@@ -2,19 +2,19 @@ package dev.slne.surf.lobby.core.client.lobby.queue
 
 import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.core.util.logger
-import dev.slne.surf.core.api.common.SurfCoreApi
-import dev.slne.surf.core.api.common.server.SurfServer
+import dev.slne.surf.core.api.SurfCoreApi
+import dev.slne.surf.core.api.queue.SurfQueueApi
+import dev.slne.surf.core.api.server.SurfServer
 import dev.slne.surf.lobby.core.client.lobby.config.lobbyConfig
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
 import dev.slne.surf.lobby.core.client.lobby.platform.LobbyPlatform
-import dev.slne.surf.player.api.queue.SurfQueueApi
 import kotlinx.coroutines.CancellationException
 import java.util.*
 
 private val log = logger()
 
 /**
- * Sends players from the lobby to the event and survival server: through the surf-player queue,
+ * Sends players from the lobby to the event and survival server: through the surf-core queue,
  * or directly with `surf.lobby.queue.bypass`.
  */
 object LobbyQueue {
@@ -75,8 +75,9 @@ object LobbyQueue {
             info("Du hast die Warteschlange umgangen und wirst nun mit dem $serverLabel verbunden...")
         }
 
-        val surfPlayer = SurfCoreApi.getPlayer(playerUuid) ?: error("SurfPlayer for player $playerUuid not found")
-        val status = SurfCoreApi.sendPlayerAwaiting(surfPlayer, server)
+        val surfPlayer = SurfCoreApi.player(playerUuid).takeIf { it.isOnline }
+            ?: error("SurfPlayer for player $playerUuid not found")
+        val status = surfPlayer.send(server)
 
         LobbyPlatform.audience(playerUuid)?.sendText {
             if (status.isSuccessful()) {

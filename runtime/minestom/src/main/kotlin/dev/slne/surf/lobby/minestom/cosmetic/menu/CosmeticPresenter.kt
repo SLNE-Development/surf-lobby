@@ -2,6 +2,7 @@ package dev.slne.surf.lobby.minestom.cosmetic.menu
 
 import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.api.minestom.coroutine.minestomScope
+import dev.slne.surf.core.api.playtime.SurfPlaytimeApi
 import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticVariant
@@ -18,7 +19,6 @@ import dev.slne.surf.lobby.core.client.cosmetic.menu.VariantState
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.purchase.CosmeticPurchaseService
 import dev.slne.surf.lobby.core.client.cosmetic.service.PlaytimeClaims
-import dev.slne.surf.player.api.playtime.SurfPlaytimeApi
 import kotlinx.coroutines.launch
 import net.minestom.server.entity.Player
 import net.minestom.server.item.ItemStack
@@ -183,7 +183,7 @@ internal object CosmeticPresenter {
 }
 
 /**
- * The players' total playtime in whole hours (as `CosmeticPlaytimeService` reads it: surf-player's
+ * The players' total playtime in whole hours (as `CosmeticPlaytimeService` reads it: surf-core's
  * `SurfPlaytimeApi.getTotalPlaytime`), cached for a minute for the playtime progress bars.
  */
 internal object PlaytimeHours {

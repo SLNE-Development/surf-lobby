@@ -1,11 +1,11 @@
 package dev.slne.surf.lobby.core.client.cosmetic.purchase
 
 import dev.slne.surf.api.core.util.logger
+import dev.slne.surf.core.api.transaction.Transaction
 import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.rpc.cosmeticRpcService
 import dev.slne.surf.lobby.core.common.cosmetic.purchase.CosmeticPurchase
-import dev.slne.surf.transaction.api.transaction.Transaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -18,7 +18,7 @@ private val log = logger()
 /**
  * Settles purchases a lobby server left PENDING (crash, lost answers, commit failures): every
  * [INTERVAL] it claims stale purchases with a lease (`claimStalePurchases`, so two servers never
- * handle the same one), looks their transaction up in surf-transaction and completes them
+ * handle the same one), looks their transaction up in surf-core and completes them
  * (COMMITTED) or fails them (ROLLED_BACK, EXPIRED, no transaction). Still pending transactions are
  * retried once the lease expired. See [PurchaseOutcomes.recovery].
  */

@@ -7,7 +7,7 @@ import java.util.*
 
 /** A state change requested for a [CosmeticPurchase]. */
 enum class PurchaseAction {
-    /** Store the surf-transaction id and grant ownership; the state stays [PurchaseState.PENDING]. */
+    /** Store the surf-core transaction id and grant ownership; the state stays [PurchaseState.PENDING]. */
     ATTACH_TRANSACTION,
 
     /** The Funken were committed. */

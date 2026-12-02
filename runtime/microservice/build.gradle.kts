@@ -7,7 +7,6 @@ plugins {
 
 surfStandaloneApi {
     withSurfDatabaseR2dbc("2.3.5", "dev.slne.surf.lobby.libs.database")
-    withCoreCommon()
     withSurfRedis()
 }
 

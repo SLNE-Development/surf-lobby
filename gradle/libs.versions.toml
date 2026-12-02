@@ -1,3 +1,6 @@
+[versions]
+surf-core = "3.0.0"
+
 [libraries]
-surf-player-api = { module = "dev.slne.surf.player:surf-player-api", version = "1.0.4" }
-surf-transaction-api = { module = "dev.slne.surf.transaction:surf-transaction-api", version = "+" }
+surf-core-api-common = { module = "dev.slne.surf.core:surf-core-api-common", version.ref = "surf-core" }
+surf-core-api-minestom = { module = "dev.slne.surf.core:surf-core-api-minestom", version.ref = "surf-core" }

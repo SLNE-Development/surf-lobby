@@ -4,9 +4,9 @@ import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.adventure.buildText
 import dev.slne.surf.api.core.messages.adventure.key
 import dev.slne.surf.api.core.minimessage.miniMessage
-import dev.slne.surf.core.api.common.SurfCoreApi
-import dev.slne.surf.core.api.common.server.SurfServer
-import dev.slne.surf.core.api.common.server.state.SurfServerState
+import dev.slne.surf.core.api.SurfCoreApi
+import dev.slne.surf.core.api.server.SurfServer
+import dev.slne.surf.core.api.server.state.SurfServerState
 import dev.slne.surf.event.data.EventDataSource
 import dev.slne.surf.event.state.EventServerState
 import dev.slne.surf.lobby.core.client.lobby.config.lobbyConfig
