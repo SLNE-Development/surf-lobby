@@ -7,6 +7,7 @@ import dev.slne.surf.lobby.api.cosmetic.model.CosmeticUnlock
 import dev.slne.surf.lobby.api.cosmetic.model.OwnedTrophy
 import dev.slne.surf.lobby.api.cosmetic.model.UnlockSource
 import dev.slne.surf.lobby.api.cosmetic.result.GrantResult
+import dev.slne.surf.lobby.core.client.cosmetic.CosmeticLifecycle
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
 import dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticListeners
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
@@ -20,7 +21,8 @@ private val log = logger()
 
 /**
  * Granting and revoking cosmetics, variants and trophies (admin actions, events, other plugins
- * through the API). Works for players on any server; only the cache of this server is updated.
+ * through the API). Works for players on any server: the cache of this server is updated directly,
+ * the lobby server the player is on (if another one) reloads through the player-changed channel.
  */
 object CosmeticGrantService {
 
@@ -40,6 +42,7 @@ object CosmeticGrantService {
         if (result is GrantResult.Granted) {
             applyNewUnlocks(playerUuid, listOf(result.unlock))
             if (notify) notifyGranted(playerUuid, result.unlock)
+            if (!CosmeticPlatform.isOnline(playerUuid)) CosmeticLifecycle.announcePlayerChange(playerUuid)
         }
         return result
     }
@@ -51,7 +54,10 @@ object CosmeticGrantService {
      */
     suspend fun revoke(playerUuid: UUID, cosmeticId: String, variantKey: String? = null): Boolean {
         val removed = cosmeticRpcService.revoke(playerUuid, cosmeticId, variantKey)
-        if (removed) CosmeticPlayerCache.refresh(playerUuid)
+        if (removed) {
+            CosmeticPlayerCache.refresh(playerUuid)
+            if (!CosmeticPlatform.isOnline(playerUuid)) CosmeticLifecycle.announcePlayerChange(playerUuid)
+        }
         return removed
     }
 

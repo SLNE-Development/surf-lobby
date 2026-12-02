@@ -18,7 +18,7 @@ import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.SchemaUtils
  *
  * | Feature   | Default      | Environment variable          |
  * |-----------|--------------|-------------------------------|
- * | parkour   | `public`     | `SURF_LOBBY_SCHEMA_PARKOUR`   |
+ * | parkour   | `surf-parkour` | `SURF_LOBBY_SCHEMA_PARKOUR` |
  * | cosmetics | `surf-lobby` | `SURF_LOBBY_SCHEMA_COSMETICS` |
  *
  * The variables are read once, when this object initializes (the microservice reads it at
@@ -29,7 +29,7 @@ import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.SchemaUtils
  * address a different schema than the one configured.
  */
 object LobbySchemas {
-    val parkour: String = schema("SURF_LOBBY_SCHEMA_PARKOUR", "public")
+    val parkour: String = schema("SURF_LOBBY_SCHEMA_PARKOUR", "surf-parkour")
     val cosmetics: String = schema("SURF_LOBBY_SCHEMA_COSMETICS", "surf-lobby")
 
     private fun schema(envVar: String, default: String): String =

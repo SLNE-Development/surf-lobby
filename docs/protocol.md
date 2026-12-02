@@ -24,6 +24,7 @@ systems:
 | Postgres tables `parkour_runs`, `parkour_textures` | kept from surf-parkour            |
 | Postgres tables `cosmetic*` (`docs/cosmetics-schema.md`) | catalog written by surf-web, player tables read by surf-web |
 | Redis channel `surf-lobby:cosmetic:catalog-changed` | published by surf-web and `/surflobby cosmetic reload` |
+| Redis channel `surf-lobby:cosmetic:player-changed` | published by surf-web (trophy holders added/cleared) and lobby servers (grants/revokes for players on other servers) |
 
 ## Conventions
 
@@ -51,7 +52,7 @@ own: an id `surf-lobby:<feature>:<name>` becomes
 
 | Feature   | Default      | Environment variable          |
 |-----------|--------------|-------------------------------|
-| parkour   | `public`     | `SURF_LOBBY_SCHEMA_PARKOUR`   |
+| parkour   | `surf-parkour` | `SURF_LOBBY_SCHEMA_PARKOUR` (the schema the old surf-parkour microservice and surf-web use) |
 | cosmetics | `surf-lobby` | `SURF_LOBBY_SCHEMA_COSMETICS` |
 
 ## lobby
@@ -84,7 +85,7 @@ RPC: `ParkourRpcService` (`core.common.parkour.rpc`), implemented by `ParkourRpc
 `ParkourStatsDto.averageTimeMillis` is the SQL average of `run_time`, rounded down. No polymorphic
 payloads; `ParkourSerializerModule` is included in `LobbySerializerModule` for later ones.
 
-Tables (schema `LobbySchemas.parkour`, default `public`, unchanged from surf-parkour):
+Tables (schema `LobbySchemas.parkour`, default `surf-parkour`, unchanged from surf-parkour):
 
 ```
 parkour_runs(id bigserial pk, parkour_uuid uuid, player_uuid uuid indexed,
@@ -138,6 +139,7 @@ Redis:
 | Kind | Name | Purpose |
 |------|------|---------|
 | plain pub/sub channel | `surf-lobby:cosmetic:catalog-changed` (`COSMETIC_CATALOG_CHANGED_CHANNEL`) | **external**: surf-web and `/surflobby cosmetic reload` announce catalog changes; every lobby server subscribes (`CosmeticCatalogChannel`, see below). Raw Redisson topic with a String codec, no surf-redis envelope. Payload (`CosmeticCatalogChangedMessage`): `{"cosmeticId":"chef_hat"}` reloads that entry with `findCosmetic`; `{}` (or `{"cosmeticId":null}`) reloads everything with `findCatalog`. Unknown keys are ignored; an unparsable payload is treated as `{}`. |
+| plain pub/sub channel | `surf-lobby:cosmetic:player-changed` (`COSMETIC_PLAYER_CHANGED_CHANNEL`) | **external**: announces that one player's cosmetic data changed outside the lobby server they are on. surf-web publishes it after writing `cosmetic_unlock` / `cosmetic_equipped` directly (trophy grants, clearing holders: GRANT rows are the only player rows surf-web may write); lobby servers publish it after a grant/revoke for a player who is not online on them. Every lobby server subscribes (`CosmeticPlayerChannel`) and, if the player is online there, reloads their data with `findPlayerData` and re-checks what they wear. Raw Redisson topic, String codec. Payload (`CosmeticPlayerChangedMessage`): `{"playerUuid":"<uuid with dashes>"}`; malformed payloads are ignored. |
 
 Postgres: schema `LobbySchemas.cosmetics`; every table and constraint is listed in
 `docs/cosmetics-schema.md`.

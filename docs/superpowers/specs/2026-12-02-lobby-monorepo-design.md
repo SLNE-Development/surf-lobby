@@ -23,7 +23,7 @@ Decisions taken with the owner:
 | Platforms | **Minestom only.** The Paper runtime is removed. |
 | Structure | Copy surf-player: `api`, `core/core-common`, `core/core-client`, `runtime/microservice`, `runtime/minestom`, artifact names `surf-lobby-*`. |
 | API | `Surf<Feature>Api` entry points + `<Feature>Capability`, one player type `SurfLobbyPlayer` (value class), aggregator `SurfLobbyApi`. Same rules as surf-player `docs/api-conventions.md`. |
-| Parkour data | Existing tables `parkour_runs` and `parkour_textures` are kept as they are (names, columns). Their Postgres schema is configurable via env like surf-player (`LobbySchemas`), defaulting to the schema they live in today (`public`). |
+| Parkour data | Existing tables `parkour_runs` and `parkour_textures` are kept as they are (names, columns). Their Postgres schema is configurable via env like surf-player (`LobbySchemas`), defaulting to the schema they live in today (`surf-parkour`). |
 | Trophy data | Not migrated automatically. After release the owner sends a Postgres export of `trophy_*`; we answer with SQL that creates `cosmetic` rows + unlocks + equipped trophies. |
 | DB style | No JSON columns. Normalised tables, enums, CHECK constraints. |
 | Kill switches | `enabled` + `published` on cosmetics and variants **and** the permission `surf.lobby.cosmetic.use.<id>`. |
@@ -148,7 +148,7 @@ search, active players, `/parkour`). Fixes during the port:
 
 Data: tables `parkour_runs(id, parkour_uuid, player_uuid, run_jumps, run_time)` and
 `parkour_textures(id, player_uuid unique, player_name, texture)`, schema `LobbySchemas.parkour`
-(env `SURF_LOBBY_SCHEMA_PARKOUR`, default `public`). `createTables` uses `SchemaUtils.create`
+(env `SURF_LOBBY_SCHEMA_PARKOUR`, default `surf-parkour`, where the old microservice and surf-web keep them). `createTables` uses `SchemaUtils.create`
 which is a no-op for existing tables. Config `parkour/parkours.yml` in the plugin data directory
 (same fields as today's `config.yml`; the default parkour is kept).
 

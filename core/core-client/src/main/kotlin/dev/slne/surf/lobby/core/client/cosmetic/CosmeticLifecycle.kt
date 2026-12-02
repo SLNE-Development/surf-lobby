@@ -7,6 +7,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.catalog.CatalogChange
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalogChannel
 import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalogListener
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticPlayerChannel
 import dev.slne.surf.lobby.core.client.cosmetic.color.RecentColors
 import dev.slne.surf.lobby.core.client.cosmetic.cooldown.CosmeticCooldowns
 import dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticListeners
@@ -14,6 +15,8 @@ import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.purchase.CosmeticPurchaseRecovery
 import dev.slne.surf.lobby.core.client.cosmetic.service.CosmeticPlaytimeService
+import dev.slne.surf.lobby.core.common.cosmetic.catalog.CosmeticCatalogChangedMessage
+import dev.slne.surf.lobby.core.common.cosmetic.catalog.CosmeticPlayerChangedMessage
 import kotlinx.coroutines.CancellationException
 import java.util.*
 
@@ -23,8 +26,8 @@ private val log = logger()
  * Drives the platform-independent part of the cosmetic feature; the runtime feature
  * (`CosmeticMinestomFeature`) forwards its lifecycle here.
  *
- * - [enable]: loads the catalog in the background (retrying), subscribes the catalog channel,
- *   starts the purchase recovery job.
+ * - [enable]: loads the catalog in the background (retrying), subscribes the catalog and the
+ *   player-changed channel, starts the purchase recovery job.
  * - [onJoin]: loads the player's data ("drop if they left meanwhile"), unequips what is no longer
  *   usable, notifies [CosmeticListeners.onPlayerLoaded][dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticChangeListener.onPlayerLoaded],
  *   then claims playtime unlocks.
@@ -59,12 +62,19 @@ object CosmeticLifecycle {
             log.atSevere().withCause(e).log("Failed to subscribe the cosmetic catalog channel; catalog changes need a restart")
         }
 
+        try {
+            CosmeticPlayerChannel.subscribe(LobbyClient.redisApi, ::onPlayerChannelMessage)
+        } catch (e: Exception) {
+            log.atSevere().withCause(e).log("Failed to subscribe the cosmetic player channel; grants made elsewhere show after a rejoin")
+        }
+
         CosmeticPurchaseRecovery.start()
     }
 
     fun disable() {
         CosmeticPurchaseRecovery.stop()
         CosmeticCatalogChannel.unsubscribe()
+        CosmeticPlayerChannel.unsubscribe()
         CosmeticCatalog.stopLoading()
         CosmeticCatalog.removeListener(catalogListener)
     }
@@ -82,12 +92,50 @@ object CosmeticLifecycle {
     }
 
     /**
+     * Reloads the data of a player online on this server after a change made on another server or
+     * in surf-web, and re-checks what they wear.
+     */
+    private fun onPlayerChannelMessage(payload: String) {
+        val playerUuid = CosmeticPlayerChangedMessage.fromJson(payload)?.uuidOrNull()
+        if (playerUuid == null) {
+            log.atWarning().log("Ignoring malformed player change %s", payload)
+            return
+        }
+        if (!CosmeticPlayerCache.isCached(playerUuid)) return
+
+        CosmeticPlatform.launch {
+            try {
+                CosmeticPlayerCache.refresh(playerUuid)
+                CosmeticAccess.revalidate(playerUuid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.atWarning().withCause(e).log("Failed to reload the cosmetics of %s", playerUuid)
+            }
+        }
+    }
+
+    /**
+     * Tells the lobby server [playerUuid] is on that their cosmetic data changed. Failures are only
+     * logged: the player sees the change at their next join at the latest.
+     */
+    suspend fun announcePlayerChange(playerUuid: UUID) {
+        try {
+            CosmeticPlayerChannel.publish(LobbyClient.redisApi, CosmeticPlayerChangedMessage.of(playerUuid).toJson())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.atWarning().withCause(e).log("Failed to announce the cosmetic change of %s", playerUuid)
+        }
+    }
+
+    /**
      * Announces a catalog change to every lobby server (this one included) through the catalog
      * channel. If Redis is not reachable, only this server reloads; returns `null` then, else the
      * number of servers that received it.
      */
     suspend fun requestCatalogReload(cosmeticId: String?): Long? = try {
-        CosmeticCatalogChannel.publish(LobbyClient.redisApi, cosmeticId)
+        CosmeticCatalogChannel.publish(LobbyClient.redisApi, CosmeticCatalogChangedMessage(cosmeticId).toJson())
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
