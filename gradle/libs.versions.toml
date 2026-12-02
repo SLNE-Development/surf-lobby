@@ -1,0 +1,3 @@
+[libraries]
+surf-player-api = { module = "dev.slne.surf.player:surf-player-api", version = "1.0.4" }
+surf-transaction-api = { module = "dev.slne.surf.transaction:surf-transaction-api", version = "+" }
