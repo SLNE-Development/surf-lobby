@@ -81,6 +81,39 @@ class PlacedBlocksTest {
         positions.forEach { assertEquals(AIR, stateAt(it)) }
     }
 
+    @Test
+    fun `places nothing once closed`() {
+        val blocks = PlacedBlocks()
+        val first = ParkourVector(0, 64, 0)
+        blocks.place(first, ::placeStone)
+
+        assertEquals(1, blocks.close(::restore))
+        assertTrue(blocks.isClosed)
+        assertEquals(AIR, stateAt(first))
+
+        // A step queued before the run ended must not leave an untracked block behind.
+        val late = ParkourVector(3, 64, 0)
+        assertFalse(blocks.place(late) { error("must not be placed") })
+        assertEquals(AIR, stateAt(late))
+        assertEquals(0, blocks.size)
+    }
+
+    @Test
+    fun `a place racing a close is either restored or refused`() {
+        repeat(200) {
+            world.clear()
+            val blocks = PlacedBlocks()
+            val position = ParkourVector(it, 64, 0)
+            val placer = Thread { blocks.place(position) { block -> synchronized(world) { placeStone(block) } } }
+            placer.start()
+            blocks.close { block, previous -> synchronized(world) { restore(block, previous) } }
+            placer.join()
+
+            assertEquals(AIR, synchronized(world) { stateAt(position) })
+            assertEquals(0, blocks.size)
+        }
+    }
+
     private companion object {
         const val AIR = "minecraft:air"
         const val CAVE_AIR = "minecraft:cave_air"

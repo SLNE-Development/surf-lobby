@@ -62,28 +62,27 @@ object ParkourService {
     }
 
     /**
-     * Reads `parkours.yml` again and replaces the parkours with the ones it describes. Every
-     * running player is taken out of their parkour first (counted as a fall), so no blocks stay
-     * behind. If the file cannot be read, nothing changes and the failure is thrown.
+     * Reads `parkours.yml` again and replaces the parkours with the ones it describes. New runs
+     * only start on the new parkours from then on; every run on an old parkour is ended (counted
+     * as a fall) and its blocks are removed before this returns, so a player can never start a new
+     * run while blocks of their old one still exist. If the file cannot be read, nothing changes
+     * and the failure is thrown.
      */
     fun reload(): Int {
         ParkourConfigManager.reload()
-        endAllRuns()
-        return loadParkours()
+        val previous = parkours
+        val loaded = loadParkours()
+        endRuns(previous, storeRuns = true)
+        return loaded
     }
 
     /**
-     * Ends every running parkour run, counting it as a fall. Runs that are still starting are
-     * cancelled; their start removes what it built.
+     * Ends every running parkour run, counting it as a fall, and removes the blocks before it
+     * returns. The parkours are closed: no run starts on them any more; runs that are still
+     * starting are cancelled and remove what they built.
      */
     fun endAllRuns() {
-        for (parkour in parkours) {
-            for (player in parkour.players.toList()) {
-                triggerFailure(player)
-            }
-        }
-
-        reservations.clear()
+        endRuns(parkours, storeRuns = true)
     }
 
     /**
@@ -91,15 +90,26 @@ object ParkourService {
      * storing the runs (server shutdown).
      */
     fun abortAllRuns() {
-        for (parkour in parkours) {
+        endRuns(parkours, storeRuns = false)
+    }
+
+    /**
+     * Closes [ended], takes every running player out and removes their blocks synchronously (on
+     * the calling thread), then drops the claims of runs still starting there. With [storeRuns]
+     * the runs are stored and announced in the background afterwards, like a fall.
+     */
+    private fun endRuns(ended: List<Parkour>, storeRuns: Boolean) {
+        for (parkour in ended) {
+            parkour.close()
             for (player in parkour.players.toList()) {
-                if (parkour.preExit(player)) {
-                    parkour.exit(player, reservations)
+                if (storeRuns) {
+                    fail(parkour, player, removeBlocksNow = true)
+                } else if (parkour.preExit(player)) {
+                    removeBlocks(parkour, player)
                 }
             }
+            reservations.releaseAll(parkour)
         }
-
-        reservations.clear()
     }
 
     /** Creates a parkour, starts offering it right away and writes it to `parkours.yml`. */
@@ -143,6 +153,14 @@ object ParkourService {
             }
             return
         }
+        fail(parkour, playerUuid, removeBlocksNow = false)
+    }
+
+    /**
+     * Ends the run of [playerUuid] on [parkour] as a fall. The blocks are removed right here with
+     * [removeBlocksNow] (reload: before anything else happens), otherwise in the background.
+     */
+    private fun fail(parkour: Parkour, playerUuid: UUID, removeBlocksNow: Boolean) {
         val generator = parkour.getGenerator(playerUuid)
         val audience = ParkourPlatform.audience(playerUuid)
         val playerName = ParkourPlatform.playerName(playerUuid)
@@ -160,11 +178,13 @@ object ParkourService {
         }
         val info = parkour.toInfo()
 
+        if (removeBlocksNow) {
+            removeBlocks(parkour, playerUuid)
+        }
+
         ParkourPlatform.launch {
-            try {
-                parkour.exit(playerUuid, reservations)
-            } catch (e: Exception) {
-                log.atWarning().withCause(e).log("Failed to remove the parkour blocks of %s", playerUuid)
+            if (!removeBlocksNow) {
+                removeBlocks(parkour, playerUuid)
             }
 
             if (run != null) {
@@ -180,6 +200,15 @@ object ParkourService {
                     log.atWarning().withCause(e).log("Failed to store the parkour texture of %s", playerUuid)
                 }
             }
+        }
+    }
+
+    /** Removes the blocks of [playerUuid] on [parkour] and releases their claim; failures are logged. */
+    private fun removeBlocks(parkour: Parkour, playerUuid: UUID) {
+        try {
+            parkour.exit(playerUuid, reservations)
+        } catch (e: Exception) {
+            log.atWarning().withCause(e).log("Failed to remove the parkour blocks of %s", playerUuid)
         }
     }
 

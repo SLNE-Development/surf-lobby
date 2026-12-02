@@ -79,4 +79,19 @@ class ParkourReservationsTest {
         assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS))
         assertEquals(1, winners.get())
     }
+
+    @Test
+    fun `releasing a parkour drops only its claims`() {
+        val other = UUID.randomUUID()
+        val elsewhere = UUID.randomUUID()
+        reservations.reserve(player, "lobby")
+        reservations.reserve(other, "lobby")
+        reservations.reserve(elsewhere, "tower")
+
+        assertEquals(2, reservations.releaseAll("lobby"))
+        assertNull(reservations.holder(player))
+        assertNull(reservations.holder(other))
+        assertTrue(reservations.isHeldBy(elsewhere, "tower"))
+        assertEquals(0, reservations.releaseAll("lobby"))
+    }
 }

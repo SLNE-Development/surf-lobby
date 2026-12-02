@@ -37,6 +37,19 @@ class Parkour(
      */
     val waitPlease: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
+    /**
+     * Set by [close] when the parkours are reloaded or the server stops: this object is no longer
+     * offered, so no run may start on it any more.
+     */
+    @Volatile
+    var closed: Boolean = false
+        private set
+
+    /** Stops new runs on this parkour ([start] answers [ParkourStartResult.UnknownParkour]). */
+    fun close() {
+        closed = true
+    }
+
     /** This parkour as the API shows it. */
     fun toInfo() = ParkourInfo(uuid, identifier, displayName, world, players.size)
 
@@ -48,6 +61,10 @@ class Parkour(
      * were being built, the blocks are removed again and the start fails.
      */
     suspend fun start(player: UUID, reservations: ParkourReservations<Parkour>): ParkourStartResult {
+        if (closed) {
+            return ParkourStartResult.UnknownParkour
+        }
+
         if (player in waitPlease) {
             return ParkourStartResult.StillResetting
         }
@@ -93,6 +110,16 @@ class Parkour(
             }
 
             players.add(player)
+
+            // Closed while the blocks were built: whoever ends the runs of this parkour either saw
+            // the player above or the player sees the flag here, so the run never outlives it.
+            if (closed) {
+                players.remove(player)
+                generators.remove(player, generator)
+                generator.stop()
+                return ParkourStartResult.UnknownParkour
+            }
+
             running = true
             return ParkourStartResult.Started(toInfo())
         } finally {

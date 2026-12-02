@@ -3,6 +3,9 @@ package dev.slne.surf.lobby.core.client.parkour.model
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.ParkourLocation
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.ParkourRegion
 import dev.slne.surf.lobby.core.client.parkour.model.geometry.ParkourVector
+import dev.slne.surf.lobby.api.parkour.result.ParkourStartResult
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -53,6 +56,16 @@ class ParkourExitTest {
         parkour.exit(player, reservations)
 
         assertNull(reservations.holder(player))
+    }
+
+    @Test
+    fun `a closed parkour starts no runs`() {
+        val player = UUID.randomUUID()
+        parkour.close()
+
+        assertEquals(ParkourStartResult.UnknownParkour, runBlocking { parkour.start(player, reservations) })
+        assertNull(reservations.holder(player))
+        assertFalse(player in parkour.players)
     }
 
     @Test

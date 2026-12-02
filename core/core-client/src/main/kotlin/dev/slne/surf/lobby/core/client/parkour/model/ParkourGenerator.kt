@@ -56,6 +56,13 @@ class ParkourGenerator(
 
     private val isGenerating = AtomicBoolean(false)
 
+    /** Guards [generate] against [stop]: a step either completes before the stop or does nothing. */
+    private val stateLock = Any()
+
+    /** Set by [stop]; afterwards [generate] does nothing. */
+    @Volatile
+    private var stopped = false
+
     /**
      * Claims the landing on the current target block, returning whether this call is the one that
      * may advance the run.
@@ -87,16 +94,24 @@ class ParkourGenerator(
         return true
     }
 
-    /** Removes the highlight and puts back every block this run placed. */
+    /**
+     * Removes the highlight and puts back every block this run placed. Afterwards the generator is
+     * dead: [generate] (e.g. queued by a landing just before the run ended) and the initial build
+     * place nothing, so no block can stay behind untracked.
+     */
     fun stop() {
-        blockLocations?.let { blocks ->
-            if (ParkourPlatform.audience(associatedPlayer) != null) {
+        synchronized(stateLock) {
+            stopped = true
+            val blocks = blockLocations
+            blockLocations = null
+
+            if (blocks != null && ParkourPlatform.audience(associatedPlayer) != null) {
                 ParkourPlatform.clearHighlight(associatedPlayer, blocks.second.location)
             }
-        }
 
-        placedBlocks.restoreAll { block, previous ->
-            ParkourPlatform.restoreBlock(block.location, previous)
+            placedBlocks.close { block, previous ->
+                ParkourPlatform.restoreBlock(block.location, previous)
+            }
         }
     }
 
@@ -112,17 +127,23 @@ class ParkourGenerator(
         val thirdBlock = JUMP_TYPES.random().randomJump()
             .generate(secondBlock, firstBlock, yaw, boundingBox, occupiedColumns, ::isBlocked)
 
-        place(firstBlock)
-        place(secondBlock)
-        place(thirdBlock)
+        synchronized(stateLock) {
+            // Stopped while the spot was searched: nothing may be placed any more.
+            if (stopped) return false
 
-        blockLocations = Triple(firstBlock, secondBlock, thirdBlock)
-        ParkourPlatform.highlightBlock(associatedPlayer, secondBlock.location, COLOR)
+            place(firstBlock)
+            place(secondBlock)
+            place(thirdBlock)
+
+            blockLocations = Triple(firstBlock, secondBlock, thirdBlock)
+            ParkourPlatform.highlightBlock(associatedPlayer, secondBlock.location, COLOR)
+        }
         return true
     }
 
     /**
-     * Counts the landing on the target block and builds the next block.
+     * Counts the landing on the target block and builds the next block. Does nothing once the run
+     * was [stop]ped.
      */
     fun generate() {
         if (!isGenerating.compareAndSet(false, true)) {
@@ -130,32 +151,40 @@ class ParkourGenerator(
         }
 
         try {
-            val yaw = ParkourPlatform.yaw(associatedPlayer) ?: return
-            val blocks = blockLocations ?: return
-
-            currentIndex++
-
-            val occupiedColumns = collectOccupiedColumns()
-            val newNext = JUMP_TYPES.random().randomJump().generate(
-                blocks.third,
-                blocks.second,
-                yaw,
-                boundingBox,
-                occupiedColumns,
-                ::isBlocked
-            )
-
-            remove(blocks.first)
-            place(newNext)
-
-            ParkourPlatform.clearHighlight(associatedPlayer, blocks.second.location)
-            ParkourPlatform.highlightBlock(associatedPlayer, blocks.third.location, COLOR)
-
-            blockLocations = Triple(blocks.second, blocks.third, newNext)
-            advanced.set(false)
+            synchronized(stateLock) {
+                if (stopped) return
+                step()
+            }
         } finally {
             isGenerating.set(false)
         }
+    }
+
+    /** One step of [generate]; runs under the state lock of a running generator. */
+    private fun step() {
+        val yaw = ParkourPlatform.yaw(associatedPlayer) ?: return
+        val blocks = blockLocations ?: return
+
+        currentIndex++
+
+        val occupiedColumns = collectOccupiedColumns()
+        val newNext = JUMP_TYPES.random().randomJump().generate(
+            blocks.third,
+            blocks.second,
+            yaw,
+            boundingBox,
+            occupiedColumns,
+            ::isBlocked
+        )
+
+        remove(blocks.first)
+        place(newNext)
+
+        ParkourPlatform.clearHighlight(associatedPlayer, blocks.second.location)
+        ParkourPlatform.highlightBlock(associatedPlayer, blocks.third.location, COLOR)
+
+        blockLocations = Triple(blocks.second, blocks.third, newNext)
+        advanced.set(false)
     }
 
     private suspend fun findInitialBlock(): ParkourVector? = withContext(Dispatchers.IO) {

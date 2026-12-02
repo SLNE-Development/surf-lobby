@@ -32,6 +32,18 @@ class ParkourReservations<P : Any> {
     /** Drops whatever claim [player] has; returns the parkour that held them. */
     fun cancel(player: UUID): P? = holders.remove(player)
 
+    /**
+     * Drops every claim of [parkour] (claims of other parkours are kept); returns how many. A
+     * start still running for a dropped claim discards what it built.
+     */
+    fun releaseAll(parkour: P): Int {
+        var released = 0
+        for ((player, holder) in holders.entries.toList()) {
+            if (holder === parkour && holders.remove(player, holder)) released++
+        }
+        return released
+    }
+
     /** Drops every claim. */
     fun clear() = holders.clear()
 }
