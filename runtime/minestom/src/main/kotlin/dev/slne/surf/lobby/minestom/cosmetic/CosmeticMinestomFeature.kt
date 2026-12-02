@@ -13,8 +13,10 @@ import dev.slne.surf.lobby.minestom.cosmetic.command.trophyAdminActions
 import dev.slne.surf.lobby.minestom.cosmetic.command.wardrobeCommand
 import dev.slne.surf.lobby.minestom.cosmetic.menu.CosmeticMenuProvider
 import dev.slne.surf.lobby.minestom.cosmetic.menu.CosmeticMenus
+import dev.slne.surf.lobby.minestom.cosmetic.menu.MinestomCosmeticMenuProvider
 import dev.slne.surf.lobby.minestom.cosmetic.render.CosmeticRenderer
 import dev.slne.surf.lobby.minestom.cosmetic.render.CosmeticRendering
+import dev.slne.surf.lobby.minestom.cosmetic.render.MinestomCosmeticRenderer
 import net.minestom.server.entity.Player
 import java.util.*
 
@@ -37,11 +39,8 @@ object CosmeticMinestomFeature : MinestomLobbyFeature {
     }
 
     override suspend fun onLoad() {
-        // ---------------------------------------------------------------------------------
-        // EXTENSION POINTS: each implementation replaces exactly one of these two lines.
-        CosmeticRendering.renderer = dev.slne.surf.lobby.minestom.cosmetic.render.MinestomCosmeticRenderer // rendering: set the CosmeticRenderer here
-        CosmeticMenus.provider = CosmeticMenuProvider.UNAVAILABLE // menus: set the CosmeticMenuProvider here
-        // ---------------------------------------------------------------------------------
+        CosmeticRendering.renderer = MinestomCosmeticRenderer
+        CosmeticMenus.provider = MinestomCosmeticMenuProvider
 
         CosmeticRendering.renderer.onLoad()
         CosmeticMenus.provider.onLoad()
