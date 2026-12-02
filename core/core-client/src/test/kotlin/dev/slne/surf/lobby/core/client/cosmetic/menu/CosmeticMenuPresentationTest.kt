@@ -104,16 +104,16 @@ class CosmeticMenuPresentationTest {
         val progress = PlaytimeProgress(734, 1000)
         assertEquals(73, progress.percent)
         assertEquals(7, progress.filledSegments())
-        assertEquals("734 / 1.000 h", CosmeticMenuTexts.hours(progress))
+        assertEquals("734 / 1.000 h", CosmeticMenuTexts.hours("de", progress))
         assertEquals("▮▮▮▮▮▮▮▮▮▮ 73 %", plain(CosmeticMenuTexts.progressBar(progress)))
         assertEquals(100, PlaytimeProgress(2000, 1000).percent)
     }
 
     @Test
     fun `titles show the progress`() {
-        assertEquals("Garderobe · 87/160 gesammelt", CosmeticMenuTexts.wardrobeTitle(Progress(87, 160)))
-        assertEquals("Kopf · 7/18 · Seite 1/2", CosmeticMenuTexts.categoryTitle(CosmeticSlot.HEAD, Progress(7, 18), 0, 2))
-        assertEquals("Kochmütze › Varianten (2/4)", CosmeticMenuTexts.variantsTitle("Kochmütze", Progress(2, 4)))
+        assertEquals("Garderobe · 87/160 gesammelt", CosmeticMenuTexts.wardrobeTitle("de", Progress(87, 160)))
+        assertEquals("Kopf · 7/18 · Seite 1/2", CosmeticMenuTexts.categoryTitle("de", CosmeticSlot.HEAD, Progress(7, 18), 0, 2))
+        assertEquals("Kochmütze › Varianten (2/4)", CosmeticMenuTexts.variantsTitle("de", "Kochmütze", Progress(2, 4)))
         assertEquals(Progress(3, 5), Progress(1, 2) + Progress(2, 3))
     }
 
@@ -121,6 +121,7 @@ class CosmeticMenuPresentationTest {
     fun `a worn entry offers to take it off`() {
         val lore = plain(
             CosmeticMenuTexts.entryLore(
+                "de",
                 CosmeticMenuTexts.EntryLore(
                     rarity = CosmeticRarity.RARE,
                     description = "Ab in die Küche.",
@@ -129,7 +130,7 @@ class CosmeticMenuPresentationTest {
                     variantCount = 4,
                     unlockedVariants = 2,
                     wornVariantName = "Basis",
-                    rightClickHint = "Varianten und Färben",
+                    rightClickHint = CosmeticMenuTexts.VARIANTS_AND_COLOR,
                 )
             )
         )
@@ -144,6 +145,7 @@ class CosmeticMenuPresentationTest {
     fun `a purchasable entry shows price and what is missing`() {
         val enough = plain(
             CosmeticMenuTexts.entryLore(
+                "de",
                 CosmeticMenuTexts.EntryLore(CosmeticRarity.COMMON, "Yeehaw.", UnlockType.PURCHASE, EntryState.PURCHASABLE, price = 250, balance = 1250)
             )
         )
@@ -151,6 +153,7 @@ class CosmeticMenuPresentationTest {
 
         val missing = plain(
             CosmeticMenuTexts.entryLore(
+                "de",
                 CosmeticMenuTexts.EntryLore(CosmeticRarity.EPIC, "", UnlockType.PURCHASE, EntryState.PURCHASABLE, price = 1400, balance = 1250)
             )
         )
@@ -164,23 +167,25 @@ class CosmeticMenuPresentationTest {
     fun `locked entries explain how to get them`() {
         val playtime = plain(
             CosmeticMenuTexts.entryLore(
+                "de",
                 CosmeticMenuTexts.EntryLore(CosmeticRarity.LEGENDARY, "", UnlockType.PLAYTIME, EntryState.PLAYTIME, requiredHours = 1000, currentHours = 734)
             )
         )
         assertEquals(listOf("Legendär", "", "Fortschritt: 734 / 1.000 h", "▮▮▮▮▮▮▮▮▮▮ 73 %", "Wird automatisch freigeschaltet."), playtime)
 
         val premium = plain(
-            CosmeticMenuTexts.entryLore(CosmeticMenuTexts.EntryLore(CosmeticRarity.EPIC, "", UnlockType.PREMIUM, EntryState.PREMIUM))
+            CosmeticMenuTexts.entryLore("de", CosmeticMenuTexts.EntryLore(CosmeticRarity.EPIC, "", UnlockType.PREMIUM, EntryState.PREMIUM))
         )
         assertEquals(listOf("Episch · Premium", "", "★ Mit Premium verfügbar", "Klicken: Link zum Shop im Chat"), premium)
 
         val disabled = plain(
-            CosmeticMenuTexts.entryLore(CosmeticMenuTexts.EntryLore(CosmeticRarity.COMMON, "", UnlockType.FREE, EntryState.DISABLED, owned = true))
+            CosmeticMenuTexts.entryLore("de", CosmeticMenuTexts.EntryLore(CosmeticRarity.COMMON, "", UnlockType.FREE, EntryState.DISABLED, owned = true))
         )
         assertEquals(listOf("Gewöhnlich", "", "Vorübergehend deaktiviert", "Du besitzt es weiterhin."), disabled)
 
         val grant = plain(
             CosmeticMenuTexts.entryLore(
+                "de",
                 CosmeticMenuTexts.EntryLore(CosmeticRarity.LEGENDARY, "", UnlockType.GRANT, EntryState.GRANT_ONLY, unlockHint = "Wird beim Bauevent vergeben", trophy = true)
             )
         )
@@ -191,6 +196,7 @@ class CosmeticMenuPresentationTest {
     fun `variants show selection and colour`() {
         val lore = plain(
             CosmeticMenuTexts.variantLore(
+                "de",
                 CosmeticMenuTexts.VariantLore(
                     base = true, baseName = "Kochmütze", tintable = true, description = "", state = VariantState.SELECTED,
                     color = CosmeticColor.fromHex("#2AA198"),
@@ -201,6 +207,7 @@ class CosmeticMenuPresentationTest {
 
         val locked = plain(
             CosmeticMenuTexts.variantLore(
+                "de",
                 CosmeticMenuTexts.VariantLore(base = false, baseName = "Kochmütze", tintable = false, description = "", state = VariantState.BASE_LOCKED)
             )
         )
@@ -209,18 +216,18 @@ class CosmeticMenuPresentationTest {
 
     @Test
     fun `categories count what was collected`() {
-        val lore = plain(CosmeticMenuTexts.categoryLore(CosmeticSlot.HEAD, Progress(7, 18), "Zylinder"))
+        val lore = plain(CosmeticMenuTexts.categoryLore("de", CosmeticSlot.HEAD, Progress(7, 18), "Zylinder"))
         assertEquals(listOf("Hüte, Mützen, Kronen", "", "7 von 18 gesammelt", "Getragen: Zylinder", "", "Klicken zum Öffnen"), lore)
         assertEquals(Progress(2, 3), Progress.of(listOf(1, 2, 3)) { it > 1 })
     }
 
     @Test
     fun `outfits list their items and skipped ones`() {
-        val line = CosmeticMenuTexts.outfitLine(CosmeticMenuTexts.OutfitLine(CosmeticSlot.HEAD, "Kochmütze", "Hoch", CosmeticColor.fromHex("#FFFFFF")))
+        val line = CosmeticMenuTexts.outfitLine("de", CosmeticMenuTexts.OutfitLine(CosmeticSlot.HEAD, "Kochmütze", "Hoch", CosmeticColor.fromHex("#FFFFFF")))
         assertEquals("Kopf: Kochmütze · Hoch ■", plain(line))
         assertEquals(
             "✦ Garderobe | Outfit Küchenchef angezogen. Übersprungen: Feenflügel (nicht verfügbar).",
-            plain(CosmeticMenuTexts.outfitApplied("Küchenchef", listOf("Feenflügel"))),
+            plain(CosmeticMenuTexts.outfitApplied("de", "Küchenchef", listOf("Feenflügel"))),
         )
     }
 

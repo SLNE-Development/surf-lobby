@@ -9,6 +9,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.menu.CosmeticMenuTexts
 import dev.slne.surf.lobby.core.client.cosmetic.message.CosmeticMessages
 import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.service.CosmeticEquipService
+import dev.slne.surf.lobby.core.client.i18n.languageOf
 import net.minestom.server.entity.Player
 
 /**
@@ -25,7 +26,7 @@ internal object MenuActions {
         player.launchAction {
             val result = CosmeticEquipService.unequip(player.uuid, slot)
             if (result !is EquipResult.Unequipped) {
-                CosmeticMessages.equipFailure(result, CosmeticMenuTexts.slotName(slot))?.let(player::sendMessage)
+                CosmeticMessages.equipFailure(player, result, CosmeticMenuTexts.slotName(languageOf(player.uuid), slot))?.let(player::sendMessage)
                 player.playFailure()
             }
         }
@@ -42,7 +43,7 @@ internal object MenuActions {
     /** Equips [cosmetic] and reports a rejection; returns whether it is equipped. */
     suspend fun equipNow(player: Player, cosmetic: Cosmetic): Boolean {
         val result = CosmeticEquipService.equip(player.uuid, cosmetic.id)
-        val failure = CosmeticMessages.equipFailure(result, cosmetic.name) ?: return true
+        val failure = CosmeticMessages.equipFailure(player, result, cosmetic.name) ?: return true
         player.sendMessage(failure)
         player.playFailure()
         return false
@@ -54,7 +55,7 @@ internal object MenuActions {
         val tintable = variant?.tintable ?: cosmetic.tintable
         val color: CosmeticColor? = if (tintable) style?.color else null
         val result = CosmeticEquipService.saveStyle(player.uuid, cosmetic.id, variant?.key, color)
-        val failure = CosmeticMessages.styleFailure(result) ?: return true
+        val failure = CosmeticMessages.styleFailure(player, result) ?: return true
         player.sendMessage(failure)
         player.playFailure()
         return false

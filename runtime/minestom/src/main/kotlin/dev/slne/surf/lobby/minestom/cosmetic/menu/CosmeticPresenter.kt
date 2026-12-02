@@ -20,6 +20,7 @@ import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
 import dev.slne.surf.lobby.core.client.cosmetic.purchase.CosmeticPurchaseService
 import dev.slne.surf.lobby.core.client.cosmetic.service.PlaytimeClaims
 import dev.slne.surf.lobby.core.client.feature.CoreFeature
+import dev.slne.surf.lobby.core.client.i18n.languageOf
 import kotlinx.coroutines.launch
 import net.minestom.server.entity.Player
 import net.minestom.server.item.ItemStack
@@ -70,9 +71,9 @@ internal object CosmeticPresenter {
 
     fun hasSettings(cosmetic: Cosmetic): Boolean = cosmetic.slot == CosmeticSlot.PET || cosmetic.slot.isEffect
 
-    /** What a right click in the category opens, `null` if there is nothing to see. */
+    /** The key of what a right click in the category opens, `null` if there is nothing to see. */
     fun rightClickHint(cosmetic: Cosmetic): String? = when {
-        visibleVariants(cosmetic).isNotEmpty() || cosmetic.tintable || cosmetic.variants.any { it.tintable } -> "Varianten und Färben"
+        visibleVariants(cosmetic).isNotEmpty() || cosmetic.tintable || cosmetic.variants.any { it.tintable } -> CosmeticMenuTexts.VARIANTS_AND_COLOR
         hasSettings(cosmetic) -> CosmeticMenuTexts.SETTINGS
         else -> null
     }
@@ -101,8 +102,10 @@ internal object CosmeticPresenter {
         val hasVariants = visibleVariants(cosmetic).isNotEmpty()
         val variants = if (hasVariants) variantProgress(uuid, cosmetic) else Progress.NONE
         if (state == EntryState.PLAYTIME) PlaytimeHours.request(player)
+        val language = languageOf(uuid)
 
         val lore = CosmeticMenuTexts.entryLore(
+            language,
             CosmeticMenuTexts.EntryLore(
                 rarity = cosmetic.rarity,
                 description = cosmetic.description,
@@ -116,7 +119,11 @@ internal object CosmeticPresenter {
                 color = resolved?.color,
                 variantCount = variants.total,
                 unlockedVariants = variants.collected,
-                wornVariantName = if (hasVariants && state == EntryState.WORN) resolved?.variant?.name ?: "Basis" else null,
+                wornVariantName = if (hasVariants && state == EntryState.WORN) {
+                    resolved?.variant?.name ?: CosmeticMenuTexts.plain(language, CosmeticMenuTexts.BASE)
+                } else {
+                    null
+                },
                 saleWindow = SaleWindow.of(cosmetic, now),
                 availableFrom = cosmetic.availableFrom,
                 availableUntil = cosmetic.availableUntil,
@@ -151,6 +158,7 @@ internal object CosmeticPresenter {
         if (state == VariantState.PLAYTIME) PlaytimeHours.request(player)
 
         val lore = CosmeticMenuTexts.variantLore(
+            languageOf(uuid),
             CosmeticMenuTexts.VariantLore(
                 base = variant == null,
                 baseName = cosmetic.name,
@@ -172,7 +180,7 @@ internal object CosmeticPresenter {
         val name = if (variant == null) {
             CosmeticMenuTexts.entryName(cosmetic.name, cosmetic.rarity)
         } else {
-            CosmeticMenuTexts.text(variant.name, CosmeticMenuTexts.WHITE)
+            CosmeticMenuTexts.literal(variant.name, CosmeticMenuTexts.WHITE)
         }
         return cosmeticIcon(cosmetic.slot, variant?.model ?: cosmetic.model, shownColor, glint = selected).named(name, lore)
     }

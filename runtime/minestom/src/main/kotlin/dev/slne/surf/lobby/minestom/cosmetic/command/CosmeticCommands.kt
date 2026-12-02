@@ -20,7 +20,8 @@ import dev.slne.surf.lobby.minestom.command.playerExecutorSuspend
 import dev.slne.surf.lobby.minestom.cosmetic.menu.CosmeticMenus
 import dev.slne.surf.lobby.minestom.cosmetic.render.CosmeticRendering
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
+import dev.slne.surf.lobby.core.client.i18n.translate
+import net.kyori.adventure.audience.Audience
 import net.minestom.server.entity.Player
 
 /** `/wardrobe` (`/garderobe`): opens the wardrobe. */
@@ -59,11 +60,11 @@ fun playEmote(player: Player, input: String) {
     when (val check = CosmeticActions.tryPlayEmote(player.uuid, input)) {
         is ActionCheck.Ready -> {
             if (!CosmeticRendering.renderer.playEmote(player, check.cosmetic)) {
-                player.sendMessage(CosmeticMessages.error("Emotes sind gerade nicht verfügbar."))
+                player.sendMessage(player.translate(CosmeticMessages.EMOTES_UNAVAILABLE))
             }
         }
 
-        else -> check.message()?.let(player::sendMessage)
+        else -> check.message(player)?.let(player::sendMessage)
     }
 }
 
@@ -72,7 +73,7 @@ fun cosmeticAdminActions() = listOf(
     MinestomAdminAction(
         "grant",
         CosmeticPermissions.ADMIN_COSMETIC_GRANT,
-        "Schaltet einem Spieler einen Gegenstand (oder eine Variante) frei",
+        "cosmetic.admin.help.grant",
         "<spieler> <cosmetic> [variante]",
     ) {
         targetArgument("spieler")
@@ -84,14 +85,14 @@ fun cosmeticAdminActions() = listOf(
             val cosmeticId = args.get<String>("cosmetic")
             val variantKey = args.getOptional<String>("variante")
             val result = CosmeticGrantService.grant(target.uuid, cosmeticId, variantKey)
-            sender.sendMessage(CosmeticMessages.grantResult(result, target.name, displayName(cosmeticId, variantKey)))
+            sender.sendMessage(CosmeticMessages.grantResult(sender, result, target.name, displayName(cosmeticId, variantKey)))
         }
     },
 
     MinestomAdminAction(
         "revoke",
         CosmeticPermissions.ADMIN_COSMETIC_REVOKE,
-        "Nimmt einem Spieler einen Gegenstand (oder eine Variante) weg",
+        "cosmetic.admin.help.revoke",
         "<spieler> <cosmetic> [variante]",
     ) {
         targetArgument("spieler")
@@ -103,14 +104,14 @@ fun cosmeticAdminActions() = listOf(
             val cosmeticId = args.get<String>("cosmetic")
             val variantKey = args.getOptional<String>("variante")
             val removed = CosmeticGrantService.revoke(target.uuid, cosmeticId, variantKey)
-            sender.sendMessage(CosmeticMessages.revokeResult(removed, target.name, displayName(cosmeticId, variantKey)))
+            sender.sendMessage(CosmeticMessages.revokeResult(sender, removed, target.name, displayName(cosmeticId, variantKey)))
         }
     },
 
     MinestomAdminAction(
         "reload",
         CosmeticPermissions.ADMIN_COSMETIC_RELOAD,
-        "Lädt den Katalog (oder einen Eintrag) auf allen Lobby-Servern neu",
+        "cosmetic.admin.help.reload",
         "[cosmetic]",
     ) {
         stringArgument("cosmetic", optional = true) {
@@ -121,8 +122,8 @@ fun cosmeticAdminActions() = listOf(
             val cosmeticId = args.getOptional<String>("cosmetic")
             val servers = CosmeticLifecycle.requestCatalogReload(cosmeticId)
             sender.sendMessage(
-                if (servers == null) CosmeticMessages.catalogReloadedLocally(cosmeticId)
-                else CosmeticMessages.catalogReloadRequested(cosmeticId, servers)
+                if (servers == null) CosmeticMessages.catalogReloadedLocally(sender, cosmeticId)
+                else CosmeticMessages.catalogReloadRequested(sender, cosmeticId, servers)
             )
         }
     },
@@ -133,7 +134,7 @@ fun trophyAdminActions() = listOf(
     MinestomAdminAction(
         "give",
         CosmeticPermissions.ADMIN_TROPHY_GIVE,
-        "Gibt einem Spieler eine Trophäe",
+        "cosmetic.admin.help.trophy-give",
         "<spieler> <trophäe>",
     ) {
         targetArgument("spieler")
@@ -142,17 +143,17 @@ fun trophyAdminActions() = listOf(
         anyExecutorSuspend { sender, args ->
             val target = args.target(sender, "spieler") ?: return@anyExecutorSuspend
             val trophyId = args.get<String>("trophy")
-            if (!checkTrophy(trophyId, sender::sendMessage)) return@anyExecutorSuspend
+            if (!checkTrophy(trophyId, sender)) return@anyExecutorSuspend
 
             val result = CosmeticGrantService.grant(target.uuid, trophyId, requiredSlot = CosmeticSlot.TROPHY)
-            sender.sendMessage(CosmeticMessages.grantResult(result, target.name, displayName(trophyId, null)))
+            sender.sendMessage(CosmeticMessages.grantResult(sender, result, target.name, displayName(trophyId, null)))
         }
     },
 
     MinestomAdminAction(
         "take",
         CosmeticPermissions.ADMIN_TROPHY_TAKE,
-        "Nimmt einem Spieler eine Trophäe weg",
+        "cosmetic.admin.help.trophy-take",
         "<spieler> <trophäe>",
     ) {
         targetArgument("spieler")
@@ -161,10 +162,10 @@ fun trophyAdminActions() = listOf(
         anyExecutorSuspend { sender, args ->
             val target = args.target(sender, "spieler") ?: return@anyExecutorSuspend
             val trophyId = args.get<String>("trophy")
-            if (!checkTrophy(trophyId, sender::sendMessage)) return@anyExecutorSuspend
+            if (!checkTrophy(trophyId, sender)) return@anyExecutorSuspend
 
             val removed = CosmeticGrantService.revoke(target.uuid, trophyId, requiredSlot = CosmeticSlot.TROPHY)
-            sender.sendMessage(CosmeticMessages.revokeResult(removed, target.name, displayName(trophyId, null)))
+            sender.sendMessage(CosmeticMessages.revokeResult(sender, removed, target.name, displayName(trophyId, null)))
         }
     },
 )
@@ -173,19 +174,19 @@ fun trophyAdminActions() = listOf(
  * Accepts only trophies of this server's catalog ([CosmeticGrantService.trophyCheck]); the
  * microservice checks the slot again against its own catalog.
  */
-private fun checkTrophy(cosmeticId: String, send: (Component) -> Unit): Boolean =
+private fun checkTrophy(cosmeticId: String, sender: Audience): Boolean =
     when (CosmeticGrantService.trophyCheck(CosmeticCatalog[cosmeticId])) {
         TrophyCheck.TROPHY -> true
         TrophyCheck.UNKNOWN -> {
-            send(
-                if (CosmeticCatalog.isLoaded) CosmeticMessages.unknownCosmetic(cosmeticId)
-                else CosmeticMessages.error(CosmeticMessages.CATALOG_NOT_LOADED)
+            sender.sendMessage(
+                if (CosmeticCatalog.isLoaded) CosmeticMessages.unknownCosmetic(sender, cosmeticId)
+                else sender.translate(CosmeticMessages.CATALOG_NOT_LOADED)
             )
             false
         }
 
         TrophyCheck.NOT_A_TROPHY -> {
-            send(CosmeticMessages.notATrophy(cosmeticId))
+            sender.sendMessage(CosmeticMessages.notATrophy(sender, cosmeticId))
             false
         }
     }

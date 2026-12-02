@@ -18,7 +18,7 @@ import net.minestom.server.item.ItemStack
 /**
  * The purchase dialog (canvas "Kaufen"): preview, price in Funken and euros, the balance before
  * and after and "Direkt ausrüsten"; with too few Funken the variant with the shop button.
- * [back] re-opens the menu the player came from.
+ * [back] re-opens the menu the player came from. Rendered in the language of the player.
  */
 internal object PurchaseDialog {
 
@@ -27,7 +27,7 @@ internal object PurchaseDialog {
         val price = CosmeticPresenter.price(cosmetic, variant)
         val name = CosmeticMessages.displayName(cosmetic, variant)
         if (price == null) {
-            player.sendMessage(CosmeticMessages.purchaseResult(PurchaseResult.NotForSale(cosmetic.id, variant?.key), name))
+            player.sendMessage(CosmeticMessages.purchaseResult(player, PurchaseResult.NotForSale(cosmetic.id, variant?.key), name))
             player.playFailure()
             return
         }
@@ -35,20 +35,22 @@ internal object PurchaseDialog {
         player.launchAction {
             val balance = CosmeticPurchaseService.balance(player.uuid)
             if (balance == null) {
-                player.sendMessage(CosmeticMessages.purchaseResult(PurchaseResult.CurrencyUnavailable, name))
+                player.sendMessage(CosmeticMessages.purchaseResult(player, PurchaseResult.CurrencyUnavailable, name))
                 player.playFailure()
                 return@launchAction
             }
             val preview = cosmeticIcon(cosmetic.slot, variant?.model ?: cosmetic.model, (variant?.defaultColor ?: cosmetic.defaultColor))
+            val language = player.menuLanguage
             player.closeInventory()
             player.showDialog(
-                if (balance >= price) confirmation(cosmetic, variant, name, price, balance, preview, back)
-                else insufficient(price, balance, preview, back)
+                if (balance >= price) confirmation(language, cosmetic, variant, name, price, balance, preview, back)
+                else insufficient(language, price, balance, preview, back)
             )
         }
     }
 
     private fun confirmation(
+        language: String,
         cosmetic: Cosmetic,
         variant: CosmeticVariant?,
         name: String,
@@ -58,16 +60,16 @@ internal object PurchaseDialog {
         back: (Player) -> Unit,
     ): Dialog = dialog {
         base {
-            title(CosmeticMenuTexts.text(CosmeticMenuTexts.purchaseTitle(name), CosmeticMenuTexts.WHITE))
+            title(CosmeticMenuTexts.literal(CosmeticMenuTexts.purchaseTitle(language, name), CosmeticMenuTexts.WHITE))
             body {
                 item { item(preview) }
-                plainMessage(CosmeticMenuTexts.purchaseSubtitle(cosmetic.rarity, cosmetic.slot, variant?.description ?: cosmetic.description))
-                plainMessage(CosmeticMenuTexts.purchaseTable(price, balance))
+                plainMessage(CosmeticMenuTexts.purchaseSubtitle(language, cosmetic.rarity, cosmetic.slot, variant?.description ?: cosmetic.description))
+                plainMessage(CosmeticMenuTexts.purchaseTable(language, price, balance))
             }
             if (cosmetic.slot.equippable) {
                 input {
                     boolean(EQUIP_KEY) {
-                        label(CosmeticMenuTexts.text(CosmeticMenuTexts.EQUIP_NOW, CosmeticMenuTexts.WHITE))
+                        label(CosmeticMenuTexts.text(language, CosmeticMenuTexts.EQUIP_NOW, CosmeticMenuTexts.WHITE))
                         initial(true)
                     }
                 }
@@ -76,7 +78,7 @@ internal object PurchaseDialog {
         type {
             confirmation {
                 yes {
-                    label(CosmeticMenuTexts.text(CosmeticMenuTexts.BUY, CosmeticMenuTexts.GREEN))
+                    label(CosmeticMenuTexts.text(language, CosmeticMenuTexts.BUY, CosmeticMenuTexts.GREEN))
                     action {
                         customPlayerClick { view, player ->
                             buy(player, cosmetic, variant, name, view.getBoolean(EQUIP_KEY) ?: false, back)
@@ -84,30 +86,30 @@ internal object PurchaseDialog {
                     }
                 }
                 no {
-                    label(CosmeticMenuTexts.text(CosmeticMenuTexts.CANCEL, CosmeticMenuTexts.WHITE))
+                    label(CosmeticMenuTexts.text(language, CosmeticMenuTexts.CANCEL, CosmeticMenuTexts.WHITE))
                     action { playerCallback { player -> onMain { back(player) } } }
                 }
             }
         }
     }
 
-    private fun insufficient(price: Long, balance: Long, preview: ItemStack, back: (Player) -> Unit): Dialog = dialog {
+    private fun insufficient(language: String, price: Long, balance: Long, preview: ItemStack, back: (Player) -> Unit): Dialog = dialog {
         base {
-            title(CosmeticMenuTexts.text(CosmeticMenuTexts.NOT_ENOUGH_FUNKEN, CosmeticMenuTexts.WHITE))
+            title(CosmeticMenuTexts.text(language, CosmeticMenuTexts.NOT_ENOUGH_FUNKEN, CosmeticMenuTexts.WHITE))
             body {
                 item { item(preview) }
-                plainMessage(CosmeticMenuTexts.insufficientTable(price, balance))
-                plainMessage(CosmeticMenuTexts.text(CosmeticMenuTexts.SHOP_RATE_HINT, CosmeticMenuTexts.GRAY))
+                plainMessage(CosmeticMenuTexts.insufficientTable(language, price, balance))
+                plainMessage(CosmeticMenuTexts.text(language, CosmeticMenuTexts.SHOP_RATE_HINT, CosmeticMenuTexts.GRAY))
             }
         }
         type {
             confirmation {
                 yes {
-                    label(CosmeticMenuTexts.text(CosmeticMenuTexts.TO_SHOP, CosmeticMenuTexts.GOLD))
+                    label(CosmeticMenuTexts.text(language, CosmeticMenuTexts.TO_SHOP, CosmeticMenuTexts.GOLD))
                     action { openUrl(CosmeticMenuTexts.SHOP_URL) }
                 }
                 no {
-                    label(CosmeticMenuTexts.text(CosmeticMenuTexts.BACK, CosmeticMenuTexts.WHITE))
+                    label(CosmeticMenuTexts.text(language, CosmeticMenuTexts.BACK, CosmeticMenuTexts.WHITE))
                     action { playerCallback { player -> onMain { back(player) } } }
                 }
             }
@@ -118,7 +120,7 @@ internal object PurchaseDialog {
     private fun buy(player: Player, cosmetic: Cosmetic, variant: CosmeticVariant?, name: String, equip: Boolean, back: (Player) -> Unit) {
         player.launchAction(timeout = null, andThen = { back(player) }) {
             val result = CosmeticPurchaseService.purchase(player.uuid, cosmetic.id, variant?.key)
-            player.sendMessage(CosmeticMessages.purchaseResult(result, name))
+            player.sendMessage(CosmeticMessages.purchaseResult(player, result, name))
             if (result !is PurchaseResult.Purchased) {
                 player.playFailure()
                 return@launchAction
