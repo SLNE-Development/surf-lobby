@@ -2,6 +2,7 @@ package dev.slne.surf.lobby.api
 
 import dev.slne.surf.lobby.api.navigator.NavigatorCapability
 import dev.slne.surf.lobby.api.visibility.VisibilityCapability
+import dev.slne.surf.lobby.api.parkour.ParkourCapability
 import java.util.*
 
 /**
@@ -22,4 +23,5 @@ import java.util.*
 @JvmInline
 value class SurfLobbyPlayer(override val uuid: UUID) :
     NavigatorCapability,
-    VisibilityCapability
+    VisibilityCapability,
+    ParkourCapability

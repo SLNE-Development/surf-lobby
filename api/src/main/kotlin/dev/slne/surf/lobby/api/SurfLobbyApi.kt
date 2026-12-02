@@ -2,6 +2,7 @@ package dev.slne.surf.lobby.api
 
 import dev.slne.surf.lobby.api.navigator.SurfNavigatorApi
 import dev.slne.surf.lobby.api.visibility.SurfVisibilityApi
+import dev.slne.surf.lobby.api.parkour.SurfParkourApi
 import java.util.*
 
 /**
@@ -23,4 +24,7 @@ object SurfLobbyApi {
 
     /** Which other players a player sees (lobby servers only). */
     val visibility: SurfVisibilityApi get() = SurfVisibilityApi.INSTANCE
+
+    /** The parkours of the lobby: runs, stats and the parkour menu (lobby servers only). */
+    val parkour: SurfParkourApi get() = SurfParkourApi.INSTANCE
 }

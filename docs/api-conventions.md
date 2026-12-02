@@ -28,12 +28,16 @@ interface SurfParkourApi {
 - There are no additional services, no top-level `val`s holding instances and no static helpers on
   domain types that duplicate the entry point.
 
-| Feature  | Entry point        | Player capability    |
-|----------|--------------------|----------------------|
-| navigator  | `SurfNavigatorApi`  | `NavigatorCapability`  |
-| visibility | `SurfVisibilityApi` | `VisibilityCapability` |
-| parkour  | `SurfParkourApi`   | `ParkourCapability`  |
-| cosmetic | `SurfCosmeticApi`  | `CosmeticCapability` |
+| Feature    | Entry point         | Player capability      | Aggregator accessor       | Models, results, events |
+|------------|---------------------|------------------------|---------------------------|-------------------------|
+| navigator  | `SurfNavigatorApi`  | `NavigatorCapability`  | `SurfLobbyApi.navigator`  | |
+| visibility | `SurfVisibilityApi` | `VisibilityCapability` | `SurfLobbyApi.visibility` | `PlayerVisibilityState` |
+| parkour    | `SurfParkourApi`    | `ParkourCapability`    | `SurfLobbyApi.parkour`    | `model.ParkourStats`, `model.ParkourInfo`, `result.ParkourStartResult`, `event.ParkourRunFinishedEvent` |
+| cosmetic   | `SurfCosmeticApi`   | `CosmeticCapability`   | | |
+
+`ParkourCapability` members: `isInParkour`, `currentParkour`, `openParkourMenu()`,
+`parkourStats()` (suspend), `startParkour(identifier)` (suspend). `SurfParkourApi` is implemented
+by `SurfParkourApiImpl` in `minestom.parkour.api`.
 
 `SurfLobbyApi` (the aggregator object) exposes every entry point (`SurfLobbyApi.navigator`, `SurfLobbyApi.visibility`, ...) and
 `SurfLobbyApi.player(uuid)`.

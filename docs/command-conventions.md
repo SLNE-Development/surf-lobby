@@ -71,3 +71,14 @@ Changed nodes (LuckPerms groups on the live network must be updated):
 |-----|-----|
 | `surf.lobby.command.lobby` (`/surflobby`) | `surf.lobby.admin` |
 | `surf.lobby.command.lobby.reload` (`/surflobby reload`) | `surf.lobby.admin.lobby.reload` (`/surflobby lobby reload`) |
+| `surf.parkour.command.parkour` (`/parkour`) | `surf.lobby.command.parkour` |
+| `surf.parkour.command.parkour.play` (`/parkour play`) | `surf.lobby.command.parkour.play` |
+| `surf.parkour.command.parkour.list` (`/parkour list`) | `surf.lobby.command.parkour.list` |
+| `surf.parkour.command.parkour.stats` (`/parkour stats`) | `surf.lobby.command.parkour.stats` |
+| `surf.parkour.command.parkour.create` (`/parkour create`) | `surf.lobby.admin.parkour.create` (`/surflobby parkour create`) |
+| `surf.parkour.command.parkour.reload` (`/parkour reload`) | `surf.lobby.admin.parkour.reload` (`/surflobby parkour reload`) |
+| — | `surf.lobby.admin.parkour.list` (`/surflobby parkour list`, new: every detail of every parkour) |
+| `surf.parkour.command.parkour.recreateNames` (`/parkour reCreateNames`) | removed (names and skins are stored after every run) |
+
+`/parkour` alone shows the help (it used to open the parkour menu; the menu is opened with the
+hotbar item).

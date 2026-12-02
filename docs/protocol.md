@@ -64,3 +64,30 @@ Redis:
 
 The running events shown in the navigator come from surf-event-data (`EventDataSource`, HTTP),
 refreshed every five minutes.
+
+## parkour
+
+RPC: `ParkourRpcService` (`core.common.parkour.rpc`), implemented by `ParkourRpcServiceImpl`
+(`microservice.parkour.rpc`), registered by `ParkourMicroserviceModule`; client lazy
+`parkourRpcService` (`core.client.parkour.rpc`). Replaces the RabbitMQ packets of surf-parkour.
+
+| Method | Purpose |
+|--------|---------|
+| `findAllStats(): List<ParkourStatsDto>` | Stats of every player with at least one run, aggregated in SQL (`count`, `sum`, `max`, `avg` of `parkour_runs` grouped by `player_uuid`). Loaded once by every lobby server after it starts. |
+| `findStats(playerUuid): ParkourStatsDto?` | Stats of one player; `null` without runs. Loaded when a player joins. |
+| `saveRun(run: ParkourRunDto): SavedParkourRunDto` | Inserts a finished run and answers with the player's stats before (`previous`, `null` for the first run) and after (`current`) it, read in the same transaction. The client replaces its cached stats with `current` and announces a highscore only if the run beats `previous.highscore`. |
+| `findTextures(playerUuids: List<UUID>): List<ParkourTextureDto>` | Stored name and skin (`texture` may be empty) of the given players; one call with every player that has stats, after `findAllStats`. |
+| `saveTexture(texture: ParkourTextureDto)` | Upserts name and skin of a player after each run (an empty skin never overwrites a stored one). |
+
+`ParkourStatsDto.averageTimeMillis` is the SQL average of `run_time`, rounded down. No polymorphic
+payloads; `ParkourSerializerModule` is included in `LobbySerializerModule` for later ones.
+
+Tables (schema `LobbySchemas.parkour`, default `public`, unchanged from surf-parkour):
+
+```
+parkour_runs(id bigserial pk, parkour_uuid uuid, player_uuid uuid indexed,
+             run_jumps int default 0, run_time bigint default 0)
+parkour_textures(id bigserial pk, player_uuid uuid unique, player_name varchar(16), texture text)
+```
+
+Redis: none. A finished run fires `ParkourRunFinishedEvent` locally (surf-api event bus).
