@@ -36,6 +36,16 @@ this layout. Close or replace it when this branch lands.
    `onlinePlayers()` (List); `Player.toSurfPlayer()` → `Player.surfPlayer`
    (`dev.slne.surf.core.api.minestom.util`); exhaustive `when` on
    `SurfServerConnectResult.Status` needs `NO_PROXY`.
+4a. surf-transaction is imported into surf-core 3.0 (confirmed by the import session, 2026-12-02;
+   the Funken changes of surf-transaction#31 are included): the API moves to
+   `surf-core-api-common`, packages `dev.slne.surf.transaction.api.transaction.X` →
+   `dev.slne.surf.core.api.transaction.X` and `dev.slne.surf.transaction.api.<sub>.X` →
+   `dev.slne.surf.core.api.transaction.<sub>.X` (e.g. `...transaction.currency.Currency`); class
+   and member names stay. Drop `compileOnly(libs.surf.transaction.api)` and the plugin dependency
+   `surf-transaction-minestom` (it becomes feature `transaction` of `surf-core-minestom`). New
+   shortcut `SurfPlayer.transactionUser`. Calls throw `FeatureDisabledException` when the
+   `transaction` feature is off. The Tebex command becomes
+   `/surfcore transaction deposit <uuid> <currency> <amount> <reference>`.
 5. surf-core features can be switched off per server (`FeatureDisabledException`): guard profile,
    settings, queue and friends calls with `SurfFeatures.isEnabled("<feature>")`.
 6. Permission nodes of surf-player (`surf.player.*`) became `surf.core.*` (see surf-core
