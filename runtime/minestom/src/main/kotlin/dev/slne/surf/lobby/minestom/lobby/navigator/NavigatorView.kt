@@ -16,7 +16,10 @@ import dev.slne.surf.api.minestom.inventory.framework.view.settings.PaginationVi
 import dev.slne.surf.api.minestom.permission.hasPermission
 import dev.slne.surf.lobby.core.client.lobby.config.lobbyConfig
 import dev.slne.surf.lobby.core.client.lobby.config.usesExternalEvent
+import dev.slne.surf.lobby.core.client.lobby.event.EventJoinAction
+import dev.slne.surf.lobby.core.client.lobby.event.decideEventJoin
 import dev.slne.surf.lobby.core.client.lobby.location.LobbyLocations
+import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendEventServerClosed
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendNavigatorRules
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendNavigatorSpawnTeleported
 import dev.slne.surf.lobby.core.client.lobby.navigator.LobbySelectorService
@@ -80,7 +83,13 @@ object NavigatorView : View() {
             }
 
             if (player.hasPermission(LobbyPermissions.INSTANT_JOIN) && click.isLeftClick) {
-                LobbyQueue.queueToEventServer(player.uuid)
+                // Same gate as the event NPC: a closed event server only lets bypass holders in.
+                when (decideEventJoin(player.uuid)) {
+                    EventJoinAction.QUEUE -> LobbyQueue.queueToEventServer(player.uuid)
+                    EventJoinAction.CLOSED_MESSAGE -> player.sendEventServerClosed()
+                    EventJoinAction.EXTERNAL_TELEPORT ->
+                        player.teleportWithSound(lobbyConfig.externalEventTeleportLocation.toPos(), pitch = 1.1f)
+                }
                 return@onClick
             }
 
