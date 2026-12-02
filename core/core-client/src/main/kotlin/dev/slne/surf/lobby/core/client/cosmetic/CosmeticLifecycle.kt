@@ -1,0 +1,155 @@
+package dev.slne.surf.lobby.core.client.cosmetic
+
+import dev.slne.surf.api.core.util.logger
+import dev.slne.surf.lobby.core.client.LobbyClient
+import dev.slne.surf.lobby.core.client.cosmetic.access.CosmeticAccess
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.CatalogChange
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalog
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalogChannel
+import dev.slne.surf.lobby.core.client.cosmetic.catalog.CosmeticCatalogListener
+import dev.slne.surf.lobby.core.client.cosmetic.color.RecentColors
+import dev.slne.surf.lobby.core.client.cosmetic.cooldown.CosmeticCooldowns
+import dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticListeners
+import dev.slne.surf.lobby.core.client.cosmetic.platform.CosmeticPlatform
+import dev.slne.surf.lobby.core.client.cosmetic.player.CosmeticPlayerCache
+import dev.slne.surf.lobby.core.client.cosmetic.purchase.CosmeticPurchaseRecovery
+import dev.slne.surf.lobby.core.client.cosmetic.service.CosmeticPlaytimeService
+import kotlinx.coroutines.CancellationException
+import java.util.*
+
+private val log = logger()
+
+/**
+ * Drives the platform-independent part of the cosmetic feature; the runtime feature
+ * (`CosmeticMinestomFeature`) forwards its lifecycle here.
+ *
+ * - [enable]: loads the catalog in the background (retrying), subscribes the catalog channel,
+ *   starts the purchase recovery job.
+ * - [onJoin]: loads the player's data ("drop if they left meanwhile"), unequips what is no longer
+ *   usable, notifies [CosmeticListeners.onPlayerLoaded][dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticChangeListener.onPlayerLoaded],
+ *   then claims playtime unlocks.
+ * - [onQuit]: drops everything kept for the player.
+ * - catalog changes: notify the listeners, then re-check the online wearers.
+ */
+object CosmeticLifecycle {
+
+    private val catalogListener = CosmeticCatalogListener { change ->
+        CosmeticListeners.fire { it.onCatalogChanged(change) }
+        CosmeticPlatform.launch {
+            try {
+                when (change) {
+                    is CatalogChange.Reloaded -> CosmeticAccess.revalidateOnline()
+                    is CatalogChange.EntryChanged -> CosmeticAccess.revalidateOnline(change.cosmeticId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.atWarning().withCause(e).log("Failed to re-check the cosmetics of the online players")
+            }
+        }
+    }
+
+    fun enable() {
+        CosmeticCatalog.addListener(catalogListener)
+        CosmeticCatalog.startInitialLoad()
+
+        try {
+            CosmeticCatalogChannel.subscribe(LobbyClient.redisApi, ::onChannelMessage)
+        } catch (e: Exception) {
+            log.atSevere().withCause(e).log("Failed to subscribe the cosmetic catalog channel; catalog changes need a restart")
+        }
+
+        CosmeticPurchaseRecovery.start()
+    }
+
+    fun disable() {
+        CosmeticPurchaseRecovery.stop()
+        CosmeticCatalogChannel.unsubscribe()
+        CosmeticCatalog.stopLoading()
+        CosmeticCatalog.removeListener(catalogListener)
+    }
+
+    private fun onChannelMessage(payload: String) {
+        CosmeticPlatform.launch {
+            try {
+                CosmeticCatalog.handleChangeMessage(payload)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.atWarning().withCause(e).log("Failed to apply the catalog change %s", payload)
+            }
+        }
+    }
+
+    /**
+     * Announces a catalog change to every lobby server (this one included) through the catalog
+     * channel. If Redis is not reachable, only this server reloads; returns `null` then, else the
+     * number of servers that received it.
+     */
+    suspend fun requestCatalogReload(cosmeticId: String?): Long? = try {
+        CosmeticCatalogChannel.publish(LobbyClient.redisApi, cosmeticId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log.atWarning().withCause(e).log("Failed to publish a catalog change, reloading locally")
+        if (cosmeticId == null) CosmeticCatalog.reloadAll() else CosmeticCatalog.reload(cosmeticId)
+        null
+    }
+
+    fun onJoin(playerUuid: UUID) {
+        CosmeticPlatform.launch {
+            try {
+                CosmeticPlayerCache.loadJoined(playerUuid) { CosmeticPlatform.isOnline(playerUuid) } ?: return@launch
+                CosmeticAccess.revalidate(playerUuid)
+                CosmeticListeners.fire { it.onPlayerLoaded(playerUuid) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.atWarning().withCause(e).log("Failed to load the cosmetics of %s", playerUuid)
+                return@launch
+            }
+
+            claimPlaytime(playerUuid)
+        }
+    }
+
+    fun onQuit(playerUuid: UUID) {
+        CosmeticPlayerCache.invalidate(playerUuid)
+        CosmeticCooldowns.clear(playerUuid)
+        RecentColors.forget(playerUuid)
+        CosmeticPlaytimeService.forget(playerUuid)
+    }
+
+    /**
+     * Call when the wardrobe opens: re-checks what the player wears (permissions may have
+     * changed) and claims playtime unlocks (at most once a minute). Runs in the background.
+     */
+    fun onWardrobeOpen(playerUuid: UUID) {
+        CosmeticPlatform.launch {
+            try {
+                CosmeticAccess.revalidate(playerUuid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.atWarning().withCause(e).log("Failed to re-check the cosmetics of %s", playerUuid)
+            }
+            try {
+                CosmeticPlaytimeService.claimIfDue(playerUuid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.atWarning().withCause(e).log("Failed to claim the playtime cosmetics of %s", playerUuid)
+            }
+        }
+    }
+
+    private suspend fun claimPlaytime(playerUuid: UUID) {
+        try {
+            CosmeticPlaytimeService.claim(playerUuid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.atWarning().withCause(e).log("Failed to claim the playtime cosmetics of %s", playerUuid)
+        }
+    }
+}
