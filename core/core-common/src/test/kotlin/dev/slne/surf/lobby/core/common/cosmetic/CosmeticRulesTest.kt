@@ -94,4 +94,17 @@ class CosmeticRulesTest {
             validate(listOf(OutfitItem(CosmeticSlot.HEAD, "cat")))
         )
     }
+
+    @Test
+    fun `ownership needs an unlock unless the entry is free or premium`() {
+        val chefHat = catalog.getValue("chef_hat")
+        assertTrue(CosmeticRules.ownsCosmetic(chefHat, hasUnlock = true))
+        assertFalse(CosmeticRules.ownsCosmetic(chefHat, hasUnlock = false))
+        assertTrue(CosmeticRules.ownsCosmetic(catalog.getValue("cat"), hasUnlock = false))
+        assertTrue(CosmeticRules.ownsCosmetic(catalog.getValue("flame_ring"), hasUnlock = false))
+
+        val gold = chefHat.variant("gold")!!
+        assertFalse(CosmeticRules.ownsVariant(gold, hasUnlock = false))
+        assertTrue(CosmeticRules.ownsVariant(gold, hasUnlock = true))
+    }
 }

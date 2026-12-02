@@ -110,8 +110,8 @@ or sealed types; nothing needs registering in `LobbySerializerModule`.
 | `findCatalog()` | `List<Cosmetic>` | whole catalog incl. inactive entries, ordered by slot, sort order, id; entries violating `CosmeticCatalogValidation` are left out and logged |
 | `findCosmetic(cosmeticId)` | `Cosmetic?` | also inactive entries; `null` if missing or invalid |
 | `findPlayerData(playerUuid)` | `CosmeticPlayerData` | unlocks (base and variant), styles, pet/effect settings, equipped, outfits |
-| `saveEquipped(playerUuid, slot, cosmeticId?)` | `EquipResult` | `null` empties the slot; checks slot, equippable, active, owned |
-| `saveStyle(playerUuid, cosmeticId, variantKey?, color?)` | `StyleResult` | both `null` removes the style; a colour only for tintable entries |
+| `saveEquipped(playerUuid, slot, cosmeticId?)` | `EquipResult` | `null` empties the slot; checks slot, equippable, active, owned; ownership check and write are one DB transaction with the unlock read `FOR SHARE` (a concurrent revoke/failed purchase waits and then removes the equipped row too) |
+| `saveStyle(playerUuid, cosmeticId, variantKey?, color?)` | `StyleResult` | both `null` removes the style; a colour only for tintable entries; ownership of cosmetic and variant checked in the writing transaction (`FOR SHARE`) |
 | `savePetSettings(playerUuid, settings)` | `CosmeticSettingsResult` | PET only; name trimmed, 1 to 16 chars, blank = `null`; baby only if `canBeBaby` |
 | `saveEffectSettings(playerUuid, settings)` | `CosmeticSettingsResult` | effect slots only |
 | `claimPlaytime(playerUuid, playtimeHours)` | `List<CosmeticUnlock>` | grants every **published** PLAYTIME cosmetic/variant with `playtime_hours <= playtimeHours`; returns only new unlocks |

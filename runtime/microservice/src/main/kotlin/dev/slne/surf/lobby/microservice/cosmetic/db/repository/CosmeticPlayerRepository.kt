@@ -9,6 +9,7 @@ import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.transactions.s
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.upsert
 import dev.slne.surf.lobby.api.cosmetic.model.*
 import dev.slne.surf.lobby.core.common.cosmetic.rpc.CosmeticPlayerData
+import dev.slne.surf.lobby.core.common.cosmetic.rpc.StyleResult
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.*
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
@@ -63,16 +64,21 @@ object CosmeticPlayerRepository {
         )
     }
 
-    /** Equips [cosmeticId] in [slot], replacing what was there. */
-    suspend fun saveEquipped(playerUuid: UUID, slot: CosmeticSlot, cosmeticId: String) {
-        suspendTransaction {
-            CosmeticEquippedTable.upsert(CosmeticEquippedTable.playerUuid, CosmeticEquippedTable.slot) {
-                it[this.playerUuid] = playerUuid
-                it[this.slot] = slot
-                it[this.cosmeticId] = cosmeticId
-                it[this.equippedAt] = CurrentTimestampWithTimeZone
-            }
+    /**
+     * Equips [cosmetic] in its slot, replacing what was there, if the player owns it. Check and
+     * write are one transaction and the unlock is locked `FOR SHARE` ([ownsCosmeticLocked]), so a
+     * concurrent revoke or failed purchase either removes the unlock before (answer `false`) or
+     * waits and then removes the equipped row too. Returns whether it was equipped.
+     */
+    suspend fun saveEquippedIfOwned(playerUuid: UUID, cosmetic: Cosmetic): Boolean = suspendTransaction {
+        if (!ownsCosmeticLocked(playerUuid, cosmetic)) return@suspendTransaction false
+        CosmeticEquippedTable.upsert(CosmeticEquippedTable.playerUuid, CosmeticEquippedTable.slot) {
+            it[this.playerUuid] = playerUuid
+            it[this.slot] = cosmetic.slot
+            it[this.cosmeticId] = cosmetic.id
+            it[this.equippedAt] = CurrentTimestampWithTimeZone
         }
+        true
     }
 
     /** Empties [slot]; returns whether something was equipped. */
@@ -82,20 +88,38 @@ object CosmeticPlayerRepository {
         } > 0
     }
 
-    /** Stores [style]; a style without variant and colour removes the row. */
-    suspend fun saveStyle(playerUuid: UUID, style: CosmeticStyle) {
-        suspendTransaction {
-            if (style.variantKey == null && style.color == null) {
-                CosmeticStyleTable.deleteWhere {
-                    (CosmeticStyleTable.playerUuid eq playerUuid) and (CosmeticStyleTable.cosmeticId eq style.cosmeticId)
-                }
-            } else {
-                CosmeticStyleTable.upsert(CosmeticStyleTable.playerUuid, CosmeticStyleTable.cosmeticId) {
-                    it[this.playerUuid] = playerUuid
-                    it[this.cosmeticId] = style.cosmeticId
-                    it[this.variantKey] = style.variantKey
-                    it[this.color] = style.color?.toHex()
-                }
+    /**
+     * Stores [style] of [cosmetic] (with [variant], the entry of `style.variantKey`) if the player
+     * owns the cosmetic and the variant; a style without variant and colour removes the row. Check
+     * and write are one transaction with the unlocks locked `FOR SHARE` (see
+     * [saveEquippedIfOwned]). Returns [StyleResult.Saved] or [StyleResult.NotOwned].
+     */
+    suspend fun saveStyleIfOwned(
+        playerUuid: UUID,
+        cosmetic: Cosmetic,
+        variant: CosmeticVariant?,
+        style: CosmeticStyle,
+    ): StyleResult = suspendTransaction {
+        if (!ownsCosmeticLocked(playerUuid, cosmetic)) return@suspendTransaction StyleResult.NotOwned(cosmetic.id, null)
+        if (variant != null && !ownsVariantLocked(playerUuid, variant)) {
+            return@suspendTransaction StyleResult.NotOwned(cosmetic.id, variant.key)
+        }
+        writeStyle(playerUuid, style)
+        StyleResult.Saved(style)
+    }
+
+    /** Stores [style]; a style without variant and colour removes the row. Inside a transaction. */
+    private suspend fun writeStyle(playerUuid: UUID, style: CosmeticStyle) {
+        if (style.variantKey == null && style.color == null) {
+            CosmeticStyleTable.deleteWhere {
+                (CosmeticStyleTable.playerUuid eq playerUuid) and (CosmeticStyleTable.cosmeticId eq style.cosmeticId)
+            }
+        } else {
+            CosmeticStyleTable.upsert(CosmeticStyleTable.playerUuid, CosmeticStyleTable.cosmeticId) {
+                it[this.playerUuid] = playerUuid
+                it[this.cosmeticId] = style.cosmeticId
+                it[this.variantKey] = style.variantKey
+                it[this.color] = style.color?.toHex()
             }
         }
     }

@@ -4,13 +4,17 @@ import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.ResultRow
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.TextColumnType
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.and
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.eq
+import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.deleteWhere
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.insertIgnore
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.selectAll
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.transactions.TransactionManager
+import dev.slne.surf.lobby.api.cosmetic.model.Cosmetic
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticUnlock
+import dev.slne.surf.lobby.api.cosmetic.model.CosmeticVariant
 import dev.slne.surf.lobby.api.cosmetic.model.UnlockSource
+import dev.slne.surf.lobby.core.common.cosmetic.validation.CosmeticRules
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticEquippedTable
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticPurchaseSql
 import dev.slne.surf.lobby.microservice.cosmetic.db.table.CosmeticUnlockTable
@@ -68,11 +72,22 @@ internal fun ResultRow.toVariantUnlock() = CosmeticUnlock(
     unlockedAt = this[CosmeticVariantUnlockTable.unlockedAt].toInstant(),
 )
 
-/** The player's unlock of the cosmetic ([variantKey] `null`) or of the variant, or `null`. */
-internal suspend fun selectUnlock(playerUuid: UUID, cosmeticId: String, variantKey: String?): CosmeticUnlock? =
+/**
+ * The player's unlock of the cosmetic ([variantKey] `null`) or of the variant, or `null`. With
+ * [lockShared] the row is read `FOR SHARE`: until the caller's transaction ends nobody can delete
+ * it (a revoke or a failed purchase waits), so a write that depends on the ownership cannot
+ * interleave with its removal.
+ */
+internal suspend fun selectUnlock(
+    playerUuid: UUID,
+    cosmeticId: String,
+    variantKey: String?,
+    lockShared: Boolean = false,
+): CosmeticUnlock? =
     if (variantKey == null) {
         CosmeticUnlockTable.selectAll()
             .where { (CosmeticUnlockTable.playerUuid eq playerUuid) and (CosmeticUnlockTable.cosmeticId eq cosmeticId) }
+            .let { if (lockShared) it.forUpdate(ForUpdateOption.PostgreSQL.ForShare()) else it }
             .map { it.toBaseUnlock() }
             .firstOrNull()
     } else {
@@ -82,9 +97,31 @@ internal suspend fun selectUnlock(playerUuid: UUID, cosmeticId: String, variantK
                         (CosmeticVariantUnlockTable.cosmeticId eq cosmeticId) and
                         (CosmeticVariantUnlockTable.variantKey eq variantKey)
             }
+            .let { if (lockShared) it.forUpdate(ForUpdateOption.PostgreSQL.ForShare()) else it }
             .map { it.toVariantUnlock() }
             .firstOrNull()
     }
+
+/**
+ * Whether the player owns [cosmetic] ([CosmeticRules.ownsCosmetic]); an unlock it relies on is
+ * locked `FOR SHARE` (see [selectUnlock]).
+ */
+internal suspend fun ownsCosmeticLocked(playerUuid: UUID, cosmetic: Cosmetic): Boolean =
+    CosmeticRules.ownsCosmetic(
+        cosmetic,
+        !cosmetic.unlockType.ownedWithoutUnlock && selectUnlock(playerUuid, cosmetic.id, null, lockShared = true) != null,
+    )
+
+/**
+ * Whether the player owns [variant] ([CosmeticRules.ownsVariant]); an unlock it relies on is
+ * locked `FOR SHARE` (see [selectUnlock]).
+ */
+internal suspend fun ownsVariantLocked(playerUuid: UUID, variant: CosmeticVariant): Boolean =
+    CosmeticRules.ownsVariant(
+        variant,
+        !variant.unlockType.ownedWithoutUnlock &&
+                selectUnlock(playerUuid, variant.cosmeticId, variant.key, lockShared = true) != null,
+    )
 
 /**
  * Inserts the unlock unless the player already has one (`ON CONFLICT DO NOTHING`). Returns the

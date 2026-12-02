@@ -61,9 +61,9 @@ object CosmeticRpcServiceImpl : CosmeticRpcService {
         if (!cosmetic.slot.equippable) return EquipResult.NotEquippable(cosmeticId)
         if (cosmetic.slot != slot) return EquipResult.WrongSlot(cosmeticId, cosmetic.slot)
         if (!cosmetic.active) return EquipResult.Inactive(cosmeticId)
-        if (!ownsCosmetic(playerUuid, cosmetic)) return EquipResult.NotOwned(cosmeticId)
 
-        CosmeticPlayerRepository.saveEquipped(playerUuid, slot, cosmeticId)
+        // Ownership is checked and the row written in one transaction (unlock locked FOR SHARE).
+        if (!CosmeticPlayerRepository.saveEquippedIfOwned(playerUuid, cosmetic)) return EquipResult.NotOwned(cosmeticId)
         return EquipResult.Equipped(slot, cosmeticId)
     }
 
@@ -75,21 +75,13 @@ object CosmeticRpcServiceImpl : CosmeticRpcService {
     ): StyleResult {
         val cosmetic = findCosmetic(cosmeticId) ?: return StyleResult.UnknownCosmetic(cosmeticId)
         if (!cosmetic.active) return StyleResult.Inactive(cosmeticId, null)
-        if (!ownsCosmetic(playerUuid, cosmetic)) return StyleResult.NotOwned(cosmeticId, null)
 
-        var tintable = cosmetic.tintable
-        if (variantKey != null) {
-            val variant = cosmetic.variant(variantKey) ?: return StyleResult.UnknownVariant(cosmeticId, variantKey)
-            if (!variant.active) return StyleResult.Inactive(cosmeticId, variantKey)
-            val hasUnlock = CosmeticUnlockRepository.findUnlock(playerUuid, cosmeticId, variantKey) != null
-            if (!CosmeticRules.ownsVariant(variant, hasUnlock)) return StyleResult.NotOwned(cosmeticId, variantKey)
-            tintable = variant.tintable
-        }
-        if (color != null && !tintable) return StyleResult.NotTintable(cosmeticId, variantKey)
+        val variant = variantKey?.let { cosmetic.variant(it) ?: return StyleResult.UnknownVariant(cosmeticId, it) }
+        if (variant != null && !variant.active) return StyleResult.Inactive(cosmeticId, variantKey)
+        if (color != null && !(variant?.tintable ?: cosmetic.tintable)) return StyleResult.NotTintable(cosmeticId, variantKey)
 
-        val style = CosmeticStyle(cosmeticId, variantKey, color)
-        CosmeticPlayerRepository.saveStyle(playerUuid, style)
-        return StyleResult.Saved(style)
+        // Ownership of cosmetic and variant is checked and the row written in one transaction.
+        return CosmeticPlayerRepository.saveStyleIfOwned(playerUuid, cosmetic, variant, CosmeticStyle(cosmeticId, variantKey, color))
     }
 
     override suspend fun savePetSettings(playerUuid: UUID, settings: PetSettings): CosmeticSettingsResult {
