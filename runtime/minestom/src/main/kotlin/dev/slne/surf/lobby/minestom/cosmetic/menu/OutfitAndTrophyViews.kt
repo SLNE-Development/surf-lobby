@@ -329,7 +329,11 @@ object TrophiesView : CosmeticMenuView<TrophiesData>(4) {
 
     override fun render(render: RenderContext, player: Player, data: TrophiesData) {
         val language = player.menuLanguage
-        val trophies = data.trophies.sortedByDescending { it.unlockedAt }
+        // The own shown trophy comes from the cache, so the live refresh shows a change made meanwhile.
+        val shownId = if (data.own) CosmeticPlayerCache[player.uuid]?.equippedId(CosmeticSlot.TROPHY) else null
+        val trophies = data.trophies
+            .map { if (data.own) it.copy(equipped = it.cosmeticId == shownId) else it }
+            .sortedByDescending { it.unlockedAt }
         val page = MenuPaging.clamp(data.page, trophies.size, PAGE_SIZE)
 
         if (trophies.isEmpty()) {

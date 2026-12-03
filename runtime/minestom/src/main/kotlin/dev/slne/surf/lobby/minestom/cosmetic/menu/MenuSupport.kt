@@ -5,6 +5,7 @@ import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.api.minestom.coroutine.minestomScope
 import dev.slne.surf.api.minestom.extension.ConnectionManager
 import dev.slne.surf.api.minestom.inventory.framework.open
+import dev.slne.surf.api.minestom.inventory.framework.viewFrame
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticColor
 import dev.slne.surf.lobby.api.cosmetic.model.CosmeticSlot
 import dev.slne.surf.lobby.core.client.command.INTERACTIVE_RPC_TIMEOUT
@@ -189,7 +190,7 @@ private object BalanceLoader {
 
 /**
  * Base of every wardrobe menu: a [View] of [rows] rows whose content depends on initial data of
- * type [D]. Every change re-opens the view with new data (the inventory framework does not
+ * type [D]. Every change re-opens the view with new data ([show]; the inventory framework does not
  * refresh reliably otherwise), and [OpenMenus] remembers what is open for the live refresh.
  *
  * surf-api's `surfView` / `paginatedSurfView` produce one class for all their views, so every menu
@@ -235,13 +236,21 @@ abstract class CosmeticMenuView<D : Any>(private val rows: Int) : View() {
         OpenMenus.closed(close.player.uuid, close.parent?.id)
     }
 
-    /** Opens this view for [player] with [data] (on the main thread). */
-    fun show(player: Player, data: D) {
-        open(player, data)
-    }
+    /**
+     * Opens this view for [player] with [data] (on the main thread), also when they already have a
+     * menu open (paging, "Zurück" after a dialog, the live refresh).
+     */
+    fun show(player: Player, data: D) = openView(player, data)
 
-    internal fun showUnchecked(player: Player, data: Any) {
-        open(player, data)
+    internal fun showUnchecked(player: Player, data: Any) = openView(player, data)
+
+    /**
+     * The frame's `open` does nothing for a player who already has a view open, so an open menu is
+     * replaced by navigating from its context (as the buttons do with `openForPlayer`).
+     */
+    private fun openView(player: Player, data: Any) {
+        val active = viewFrame.getViewer(player)?.let { viewer -> runCatching { viewer.activeContext }.getOrNull() }
+        if (active != null) active.openForPlayer(javaClass, data) else open(player, data)
     }
 
     /** Places [item] at [slot]; [onClick] runs with a click sound. */
