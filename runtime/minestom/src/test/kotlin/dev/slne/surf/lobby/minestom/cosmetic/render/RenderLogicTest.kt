@@ -12,6 +12,7 @@ import dev.slne.surf.lobby.minestom.cosmetic.render.core.BodyYaw
 import dev.slne.surf.lobby.minestom.cosmetic.render.core.MotionRules
 import dev.slne.surf.lobby.minestom.cosmetic.render.effect.ParticleBudget
 import dev.slne.surf.lobby.minestom.cosmetic.render.gadget.GadgetMath
+import dev.slne.surf.lobby.minestom.cosmetic.render.pet.PetTrick
 import dev.slne.surf.lobby.minestom.cosmetic.render.pet.PetVariants
 import dev.slne.surf.lobby.minestom.cosmetic.render.wearable.OverlayStack
 import dev.slne.surf.lobby.minestom.cosmetic.render.wearable.WearablePart
@@ -157,6 +158,17 @@ class RenderLogicTest {
         assertEquals("minecraft:all_black", PetVariants.registryKey("All Black"))
         assertEquals("surf:custom", PetVariants.registryKey("surf:custom"))
         assertNull(PetVariants.registryKey("  "))
+    }
+
+    @Test
+    fun `the trick is one hop that starts and ends on the ground with a full turn`() {
+        assertEquals(0.0, PetTrick.height(0))
+        assertEquals(0.0, PetTrick.height(PetTrick.DURATION_TICKS))
+        assertEquals(PetTrick.HEIGHT, PetTrick.height(PetTrick.DURATION_TICKS / 2), 1e-9)
+        assertTrue((0..PetTrick.DURATION_TICKS).all { PetTrick.height(it) in 0.0..PetTrick.HEIGHT })
+        assertEquals(0.0, PetTrick.height(PetTrick.DURATION_TICKS + 5))
+        assertEquals(0f, PetTrick.spin(0))
+        assertEquals(360f, PetTrick.spin(PetTrick.DURATION_TICKS))
     }
 
     // ------------------------------------------------------------------ particles

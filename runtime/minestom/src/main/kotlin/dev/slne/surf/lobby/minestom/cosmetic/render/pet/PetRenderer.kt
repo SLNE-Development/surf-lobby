@@ -28,6 +28,7 @@ import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
 import net.minestom.server.MinecraftServer
 import net.minestom.server.ServerFlag
+import net.minestom.server.coordinate.Pos
 import net.minestom.server.coordinate.Vec
 import net.minestom.server.entity.Entity
 import net.minestom.server.entity.EntityCreature
@@ -73,6 +74,10 @@ internal object PetRenderer : SlotRenderer {
         var sitting = false
         var onShoulder = false
         var lastPathTick = 0L
+
+        /** Progress of a running TRICK ([PetTrick]) in ticks, `-1` without one. */
+        var trickTick = -1
+        var trickBase: Pos? = null
     }
 
     private val states = ConcurrentHashMap<UUID, State>()
@@ -126,6 +131,7 @@ internal object PetRenderer : SlotRenderer {
     }
 
     private fun despawnEntity(state: State) {
+        endTrick(state)
         state.model?.let(OwnedEntities::despawn)
         state.entity?.let(OwnedEntities::despawn)
         state.model = null
@@ -206,6 +212,11 @@ internal object PetRenderer : SlotRenderer {
 
         state.model?.let { model -> if (model.vehicle == null && model.instance == creature.instance) creature.addPassenger(model) }
 
+        if (state.trickTick >= 0) {
+            trickStep(state, creature)
+            return
+        }
+
         if (player.vehicle === creature) {
             steer(player, state, creature)
             return
@@ -277,6 +288,7 @@ internal object PetRenderer : SlotRenderer {
         val creature = state.entity ?: return false
         if (PetAbility.RIDE !in abilities(state) || LobbyHooks.isInParkour(player.uuid)) return false
         if (player.vehicle != null || creature.instance != player.instance) return false
+        endTrick(state)
         setSitting(state, false)
         creature.navigator.reset()
         creature.addPassenger(player)
@@ -321,18 +333,53 @@ internal object PetRenderer : SlotRenderer {
         if (player.playerMeta.leftShoulderEntityData != null) player.playerMeta.leftShoulderEntityData = null
     }
 
-    /** TRICK: the pet jumps and shows hearts. Returns whether the pet can do tricks and did one. */
+    /**
+     * TRICK: the pet hops once while spinning around and shows hearts ([PetTrick]). Returns whether
+     * the pet can do tricks and started one.
+     *
+     * The hop is moved by the server tick by tick with gravity off. A velocity would reach the
+     * clients only once (Minestom sends it when set and at the periodic synchronisation), and
+     * clients kept lifting the pet with it after it had landed on the server.
+     */
     fun trick(player: Player): Boolean {
         val state = states[player.uuid] ?: return false
         if (PetAbility.TRICK !in abilities(state)) return false
         val creature = state.entity ?: return false
-        if (player.vehicle === creature) return false
+        if (player.vehicle === creature || creature.isRemoved || creature.instance == null) return false
+        if (state.trickTick >= 0) return true
         setSitting(state, false)
         creature.navigator.reset()
-        creature.velocity = Vec(0.0, 0.45 * ServerFlag.SERVER_TICKS_PER_SECOND, 0.0)
-        creature.setView(creature.position.yaw() + 180f, 0f)
+        state.following = false
+        creature.setNoGravity(true)
+        creature.velocity = Vec.ZERO
+        state.trickBase = creature.position
+        state.trickTick = 0
         hearts(player, creature)
         return true
+    }
+
+    private fun trickStep(state: State, creature: EntityCreature) {
+        val base = state.trickBase ?: return endTrick(state)
+        state.trickTick++
+        if (state.trickTick >= PetTrick.DURATION_TICKS) {
+            creature.refreshPosition(base)
+            endTrick(state)
+            return
+        }
+        creature.refreshPosition(
+            base.withY(base.y() + PetTrick.height(state.trickTick)).withYaw(base.yaw() + PetTrick.spin(state.trickTick))
+        )
+    }
+
+    /** Stops a running trick (also when the pet despawns or is ridden): gravity back on. */
+    private fun endTrick(state: State) {
+        if (state.trickTick < 0) return
+        state.trickTick = -1
+        state.trickBase = null
+        state.entity?.let { creature ->
+            creature.setNoGravity(false)
+            creature.velocity = Vec.ZERO
+        }
     }
 
     /** Heart particles over [pet], seen by everyone who sees its owner. */
@@ -355,6 +402,21 @@ internal object PetRenderer : SlotRenderer {
         }
         states.clear()
     }
+}
+
+/** The TRICK animation: one hop of [HEIGHT] blocks with a full turn over [DURATION_TICKS]. */
+internal object PetTrick {
+    const val DURATION_TICKS = 14
+    const val HEIGHT = 1.0
+
+    /** Height above the start after [tick] ticks: a parabola that is 0 at the start and the end. */
+    fun height(tick: Int): Double {
+        val progress = tick.coerceIn(0, DURATION_TICKS).toDouble() / DURATION_TICKS
+        return 4 * HEIGHT * progress * (1 - progress)
+    }
+
+    /** Turn in degrees after [tick] ticks (one full turn over the hop). */
+    fun spin(tick: Int): Float = 360f * tick.coerceIn(0, DURATION_TICKS) / DURATION_TICKS
 }
 
 /**
