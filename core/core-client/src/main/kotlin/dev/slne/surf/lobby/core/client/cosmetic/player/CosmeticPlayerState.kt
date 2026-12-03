@@ -48,6 +48,12 @@ data class CosmeticPlayerState(
     /** The id of the cosmetic equipped in [slot], or `null`. */
     fun equippedId(slot: CosmeticSlot): String? = equipped[slot]?.cosmeticId
 
+    /** Whether any of the player's data (unlocks, styles, settings, equipped, outfits) refers to [cosmeticId]. */
+    fun references(cosmeticId: String): Boolean =
+        cosmeticId in unlocks || variantUnlocks.keys.any { it.cosmeticId == cosmeticId } ||
+            cosmeticId in styles || cosmeticId in petSettings || cosmeticId in effectSettings ||
+            slotOf(cosmeticId) != null || outfits.values.any { outfit -> outfit.items.any { it.cosmeticId == cosmeticId } }
+
     /** The slot [cosmeticId] is equipped in, or `null`. */
     fun slotOf(cosmeticId: String): CosmeticSlot? = equipped.values.firstOrNull { it.cosmeticId == cosmeticId }?.slot
 

@@ -167,7 +167,10 @@ Client lazy `cosmeticRpcService` (`core.client.cosmetic.rpc`). Everything is dri
   A message with `cosmeticId` reloads that entry with `findCosmetic` (removed when `null`), `{}` or
   an unparsable payload reloads everything. Afterwards the listeners are notified (renderer) and the
   online players wearing an affected cosmetic are re-checked; what is no longer usable is
-  unequipped with "Dein <Name> wurde abgelegt, weil er gerade nicht verfügbar ist."
+  unequipped with "Dein <Name> wurde abgelegt, weil er gerade nicht verfügbar ist." When an entry
+  is gone (deleted in surf-web: its unlocks, styles, settings and outfit items cascade in the
+  database), the online players whose cached data still refers to it are reloaded with
+  `findPlayerData` afterwards.
   `/surflobby cosmetic reload [cosmetic]` publishes `{}` / `{"cosmeticId":"…"}` on the same channel
   (every lobby server, this one included, reloads); if Redis is not reachable only this server
   reloads.

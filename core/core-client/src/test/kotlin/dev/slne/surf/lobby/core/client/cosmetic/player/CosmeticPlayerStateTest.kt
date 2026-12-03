@@ -35,6 +35,14 @@ class CosmeticPlayerStateTest {
     }
 
     @Test
+    fun `a state refers to cosmetics it owns, wears, styles or keeps in an outfit`() {
+        val state = CosmeticPlayerState.of(data.copy(outfits = listOf(Outfit(1, 2, "Party", listOf(OutfitItem(CosmeticSlot.BACK, "wings"))))))
+        assertTrue(state.references("hat"))
+        assertTrue(state.references("wings"))
+        assertFalse(state.references("cape"))
+    }
+
+    @Test
     fun `equipping the same cosmetic again changes nothing`() {
         val state = CosmeticPlayerState.of(data)
         assertSame(state, state.withEquipped(CosmeticSlot.HEAD, "hat"))
