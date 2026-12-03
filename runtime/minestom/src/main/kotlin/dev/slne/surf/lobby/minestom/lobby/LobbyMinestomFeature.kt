@@ -9,7 +9,6 @@ import dev.slne.surf.lobby.core.client.lobby.pushback.PushbackStates
 import dev.slne.surf.lobby.minestom.LobbyMinestomPlugin
 import dev.slne.surf.lobby.minestom.MinestomLobbyFeature
 import dev.slne.surf.lobby.minestom.lobby.command.lobbyAdminActions
-import dev.slne.surf.lobby.minestom.lobby.command.spawnCommand
 import dev.slne.surf.lobby.minestom.lobby.hotbar.HotbarListener
 import dev.slne.surf.lobby.minestom.lobby.movement.DoubleJumpListener
 import dev.slne.surf.lobby.minestom.lobby.movement.ElytraBoostHandler
@@ -51,7 +50,7 @@ object LobbyMinestomFeature : MinestomLobbyFeature {
         MovementListener.register(node)
         PushbackAttackListener.register(node)
 
-        spawnCommand()
+//        spawnCommand()
 
         LobbyNpcs.spawnAll(LobbyMinestomPlugin.lobbyInstance)
         LobbyNpcs.startSyncTask()
