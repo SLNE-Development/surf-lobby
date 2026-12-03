@@ -38,6 +38,7 @@ import net.minestom.server.event.inventory.InventoryPreClickEvent
 import net.minestom.server.event.player.PlayerBlockInteractEvent
 import net.minestom.server.event.player.PlayerEntityInteractEvent
 import net.minestom.server.event.player.PlayerInputEvent
+import net.minestom.server.event.player.PlayerMoveEvent
 import net.minestom.server.event.player.PlayerSwapItemEvent
 import net.minestom.server.event.player.PlayerUseItemEvent
 import net.minestom.server.inventory.PlayerInventory
@@ -245,6 +246,11 @@ object MinestomCosmeticRenderer : CosmeticRenderer {
                 PetRenderer.toggleShoulder(player) -> Unit
                 else -> PetRenderer.hearts(player, event.target)
             }
+        }
+
+        // Riding: the pet turns where its rider looks.
+        node.addListener<PlayerMoveEvent> { event ->
+            if (event.player.vehicle != null) PetRenderer.riderLook(event.player, event.newPosition.yaw())
         }
 
         node.addListener<PlayerInputEvent> { event ->
