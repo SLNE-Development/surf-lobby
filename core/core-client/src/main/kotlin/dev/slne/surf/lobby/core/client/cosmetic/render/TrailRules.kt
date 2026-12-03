@@ -30,6 +30,28 @@ object EffectRules {
     /** Particles are only sent to viewers within this distance. */
     const val VIEW_DISTANCE = 32.0
 
+    /**
+     * Continuous effects (PARTICLE, GROUND) are drawn every this many ticks, not every tick: each
+     * particle lives for several ticks, so drawing every tick piled them up into a dense column.
+     */
+    const val CONTINUOUS_INTERVAL_TICKS = 4
+
+    /** One-shot effects (JUMP, ARRIVAL) draw a frame every this many ticks. */
+    const val ONE_SHOT_INTERVAL_TICKS = 2
+
+    /** The shapes animate at 1 / this of the tick rate (they turned and rose too fast). */
+    const val ANIMATION_SLOWDOWN = 2
+
+    /**
+     * Whether a continuous effect of the player with [seed] is drawn in [tick]; the players are
+     * spread over the interval so the packets do not all go out in the same tick.
+     */
+    fun drawsContinuous(tick: Long, seed: Int): Boolean =
+        Math.floorMod(tick + seed, CONTINUOUS_INTERVAL_TICKS.toLong()) == 0L
+
+    /** The animation time of the shapes for the render [tick]. */
+    fun animationTick(tick: Long): Long = tick / ANIMATION_SLOWDOWN
+
     fun trigger(slot: CosmeticSlot): EffectTrigger? = when (slot) {
         CosmeticSlot.PARTICLE, CosmeticSlot.GROUND -> EffectTrigger.CONTINUOUS
         CosmeticSlot.TRAIL -> EffectTrigger.MOVEMENT
