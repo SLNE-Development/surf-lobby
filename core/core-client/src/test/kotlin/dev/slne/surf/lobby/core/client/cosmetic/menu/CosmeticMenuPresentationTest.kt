@@ -75,10 +75,11 @@ class CosmeticMenuPresentationTest {
     // ------------------------------------------------------------------ filter and paging
 
     @Test
-    fun `the filter cycles through all three`() {
-        assertEquals(MenuFilter.OWNED, MenuFilter.ALL.next())
-        assertEquals(MenuFilter.MISSING, MenuFilter.OWNED.next())
-        assertEquals(MenuFilter.ALL, MenuFilter.MISSING.next())
+    fun `the filter starts with owned and cycles through all three`() {
+        assertEquals(MenuFilter.OWNED, MenuFilter.DEFAULT)
+        assertEquals(MenuFilter.ALL, MenuFilter.OWNED.next())
+        assertEquals(MenuFilter.MISSING, MenuFilter.ALL.next())
+        assertEquals(MenuFilter.OWNED, MenuFilter.MISSING.next())
         assertTrue(MenuFilter.MISSING.matches(owned = false))
         assertFalse(MenuFilter.OWNED.matches(owned = false))
     }

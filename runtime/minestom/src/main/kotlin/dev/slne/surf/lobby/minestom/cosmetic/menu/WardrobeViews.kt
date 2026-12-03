@@ -107,7 +107,7 @@ object WardrobeView : CosmeticMenuView<WardrobeData>(6) {
 // ======================================================================== category
 
 /** Initial data of [CategoryView]: the slot, the filter and the page (0-based). */
-data class CategoryData(val slot: CosmeticSlot, val filter: MenuFilter = MenuFilter.ALL, val page: Int = 0)
+data class CategoryData(val slot: CosmeticSlot, val filter: MenuFilter = MenuFilter.DEFAULT, val page: Int = 0)
 
 /**
  * One category (canvas "Kategorie", 6 rows): every shown cosmetic of the slot in sort order with

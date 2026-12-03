@@ -149,10 +149,13 @@ object CosmeticMenuStates {
     }
 }
 
-/** The filter of a category: every entry, only owned ones or only missing ones; [key] of its name. */
+/**
+ * The filter of a category: only owned entries ([DEFAULT], what a category opens with), every
+ * entry or only missing ones; [key] of its name. The button cycles in declaration order.
+ */
 enum class MenuFilter(val key: String) {
-    ALL("cosmetic.filter.all"),
     OWNED("cosmetic.filter.owned"),
+    ALL("cosmetic.filter.all"),
     MISSING("cosmetic.filter.missing");
 
     /** The filter after this one when the button is clicked (cycles). */
@@ -162,6 +165,11 @@ enum class MenuFilter(val key: String) {
         ALL -> true
         OWNED -> owned
         MISSING -> !owned
+    }
+
+    companion object {
+        /** The filter a category opens with: only what the player owns. */
+        val DEFAULT = OWNED
     }
 }
 
