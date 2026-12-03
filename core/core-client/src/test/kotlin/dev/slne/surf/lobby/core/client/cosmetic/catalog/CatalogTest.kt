@@ -81,6 +81,16 @@ class CatalogTest {
     }
 
     @Test
+    fun `a change names the entries it removed`() {
+        val before = CatalogSnapshot.of(listOf(cosmetic("a"), cosmetic("b")))
+        val after = CatalogSnapshot.of(listOf(cosmetic("b"), cosmetic("c")))
+        assertEquals(setOf("a"), CatalogChange.Reloaded(before, after).removed)
+        assertEquals(setOf("a"), CatalogChange.EntryChanged("a", cosmetic("a"), null).removed)
+        assertEquals(emptySet<String>(), CatalogChange.EntryChanged("a", cosmetic("a"), cosmetic("a")).removed)
+        assertEquals(emptySet<String>(), CatalogChange.EntryChanged("a", null, cosmetic("a")).removed)
+    }
+
+    @Test
     fun `loading retries with a growing delay up to a minute`() {
         assertEquals(5.seconds, CosmeticCatalog.retryDelay(0))
         assertEquals(10.seconds, CosmeticCatalog.retryDelay(1))

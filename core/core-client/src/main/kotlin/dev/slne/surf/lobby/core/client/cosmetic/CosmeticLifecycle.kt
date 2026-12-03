@@ -32,7 +32,8 @@ private val log = logger()
  *   usable, notifies [CosmeticListeners.onPlayerLoaded][dev.slne.surf.lobby.core.client.cosmetic.listener.CosmeticChangeListener.onPlayerLoaded],
  *   then claims playtime unlocks.
  * - [onQuit]: drops everything kept for the player.
- * - catalog changes: notify the listeners, then re-check the online wearers.
+ * - catalog changes: notify the listeners, re-check the online wearers, then reload the data of
+ *   online players that refer to a deleted entry.
  */
 object CosmeticLifecycle {
 
@@ -44,10 +45,32 @@ object CosmeticLifecycle {
                     is CatalogChange.Reloaded -> CosmeticAccess.revalidateOnline()
                     is CatalogChange.EntryChanged -> CosmeticAccess.revalidateOnline(change.cosmeticId)
                 }
+                refreshPlayersOf(change.removed)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 log.atWarning().withCause(e).log("Failed to re-check the cosmetics of the online players")
+            }
+        }
+    }
+
+    /**
+     * A deleted catalog entry takes its player rows with it in the database (unlocks, styles,
+     * settings, outfit items cascade). The re-check above already took it off and told the wearers;
+     * this reloads the data of the online players that still refer to it, so menus and outfits
+     * stop showing it.
+     */
+    private suspend fun refreshPlayersOf(removed: Set<String>) {
+        if (removed.isEmpty()) return
+        for (playerUuid in CosmeticPlayerCache.cachedPlayers) {
+            val state = CosmeticPlayerCache[playerUuid] ?: continue
+            if (removed.none(state::references)) continue
+            try {
+                CosmeticPlayerCache.refresh(playerUuid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.atWarning().withCause(e).log("Failed to reload the cosmetics of %s after a deletion", playerUuid)
             }
         }
     }
