@@ -185,9 +185,10 @@ class RenderLogicTest {
     // ------------------------------------------------------------------ gadgets
 
     @Test
-    fun `the grapple range is capped at 20`() {
-        assertEquals(20, GadgetMath.grappleRange(null))
-        assertEquals(20, GadgetMath.grappleRange(50))
+    fun `the grapple range is capped at 40`() {
+        assertEquals(40, GadgetMath.grappleRange(null))
+        assertEquals(40, GadgetMath.grappleRange(50))
+        assertEquals(30, GadgetMath.grappleRange(30))
         assertEquals(8, GadgetMath.grappleRange(8))
         assertEquals(1, GadgetMath.grappleRange(0))
     }

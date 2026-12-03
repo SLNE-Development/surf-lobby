@@ -78,6 +78,9 @@ internal object PetRenderer : SlotRenderer {
         /** Progress of a running TRICK ([PetTrick]) in ticks, `-1` without one. */
         var trickTick = -1
         var trickBase: Pos? = null
+
+        /** Where the rider looks ([riderLook]); Minestom overwrites a passenger's yaw with the vehicle's. */
+        var riderYaw: Float? = null
     }
 
     private val states = ConcurrentHashMap<UUID, State>()
@@ -110,7 +113,7 @@ internal object PetRenderer : SlotRenderer {
         val instance = player.instance ?: return
         val cosmetic = state.cosmetic
         val vanilla = vanillaType(cosmetic)
-        val creature = EntityCreature(vanilla ?: EntityType.fromKey(CUSTOM_MODEL_BASE) ?: EntityType.WOLF)
+        val creature = PetEntity(vanilla ?: EntityType.fromKey(CUSTOM_MODEL_BASE) ?: EntityType.WOLF)
         creature.isInvulnerable = true
         if (vanilla == null) creature.editEntityMeta<EntityMeta> { it.isInvisible = true; it.isSilent = true }
         state.entity = creature
@@ -192,6 +195,7 @@ internal object PetRenderer : SlotRenderer {
     }
 
     override fun hide(player: Player, slot: CosmeticSlot) {
+        if (player.isOnline) dismount(player)
         val state = states.remove(player.uuid) ?: return
         if (state.onShoulder) clearShoulder(player)
         state.entity?.passengers?.filterIsInstance<Player>()?.forEach(::detach)
@@ -269,7 +273,7 @@ internal object PetRenderer : SlotRenderer {
         val inputs = player.inputs()
         val forward = (if (inputs.forward()) 1.0 else 0.0) - (if (inputs.backward()) 1.0 else 0.0)
         val strafe = (if (inputs.right()) 1.0 else 0.0) - (if (inputs.left()) 1.0 else 0.0)
-        val yaw = player.position.yaw()
+        val yaw = state.riderYaw ?: player.position.yaw()
         var direction = Vec3.facing(yaw) * forward + Vec3.right(yaw) * strafe
         val length = direction.length()
         if (length > 1e-6) direction = direction * (1.0 / length)
@@ -291,15 +295,31 @@ internal object PetRenderer : SlotRenderer {
         endTrick(state)
         setSitting(state, false)
         creature.navigator.reset()
+        state.riderYaw = player.position.yaw()
         creature.addPassenger(player)
         return true
     }
 
-    /** Gets [player] off their pet; returns whether they were riding it. */
+    /** The rider [player] looks towards [yaw] (from their movement packets). */
+    fun riderLook(player: Player, yaw: Float) {
+        val state = states[player.uuid] ?: return
+        if (player.vehicle === state.entity) state.riderYaw = yaw
+    }
+
+    /**
+     * Gets [player] off their pet; returns whether they were riding it. They are put on the pet's
+     * spot (on the ground) looking where they looked; Minestom would leave them at the seat, which
+     * for small pets is inside the ground.
+     */
     fun dismount(player: Player): Boolean {
-        val creature = states[player.uuid]?.entity ?: return false
+        val state = states[player.uuid] ?: return false
+        val creature = state.entity ?: return false
         if (player.vehicle !== creature) return false
+        val look = state.riderYaw ?: player.position.yaw()
+        state.riderYaw = null
         creature.removePassenger(player)
+        creature.velocity = Vec(0.0, creature.velocity.y(), 0.0)
+        player.teleport(creature.position.withView(look, player.position.pitch()))
         return true
     }
 
@@ -402,6 +422,15 @@ internal object PetRenderer : SlotRenderer {
         }
         states.clear()
     }
+}
+
+/**
+ * A pet mob. Its velocity is never sent to clients: they would keep moving the pet with it between
+ * the server's position updates (and after it stopped), so jumps from the path finder, riding and
+ * landings looked broken. Clients only follow the positions the server sends every tick.
+ */
+internal class PetEntity(type: EntityType) : EntityCreature(type) {
+    override fun getVelocityForPacket(): Vec = Vec.ZERO
 }
 
 /** The TRICK animation: one hop of [HEIGHT] blocks with a full turn over [DURATION_TICKS]. */

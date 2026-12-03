@@ -102,6 +102,17 @@ class EffectShapesTest {
     }
 
     @Test
+    fun `continuous effects draw once per interval, spread over players, and animate slower`() {
+        for (seed in listOf(0, 7, -3, Int.MIN_VALUE)) {
+            val drawn = (0L until 40L).count { EffectRules.drawsContinuous(it, seed) }
+            assertEquals(40 / EffectRules.CONTINUOUS_INTERVAL_TICKS, drawn, "seed $seed")
+        }
+        assertTrue(EffectRules.drawsContinuous(0, 0))
+        assertFalse(EffectRules.drawsContinuous(0, 1))
+        assertEquals(5L, EffectRules.animationTick(10))
+    }
+
+    @Test
     fun `effect modes follow movement`() {
         assertTrue(EffectRules.isShown(EffectMode.ALWAYS, moving = true))
         assertTrue(EffectRules.isShown(EffectMode.WALKING, moving = true))

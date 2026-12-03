@@ -43,11 +43,13 @@ private val log = logger()
  * to the viewers within 32 blocks who see the owner, at most [ParticleBudget.MAX_PER_TICK] per
  * player and tick. Tintable effects use DUST in the chosen colour.
  *
- * - PARTICLE/GROUND: every tick while [EffectRules.isShown] for the owner's [EffectMode]; GROUND
- *   with a model additionally lies as a flat item display under the feet.
+ * - PARTICLE/GROUND: every [EffectRules.CONTINUOUS_INTERVAL_TICKS] ticks while [EffectRules.isShown]
+ *   for the owner's [EffectMode], animated at [EffectRules.animationTick]; GROUND with a model
+ *   additionally lies as a flat item display under the feet.
  * - TRAIL: a frame every [TrailRules.SPACING] blocks walked; with a model also flat displays that
  *   vanish after [TRAIL_DISPLAY_TICKS] (at most [MAX_TRAIL_DISPLAYS]).
- * - JUMP/ARRIVAL: one-shot effects for [EffectShapes.BURST_TICKS] ticks ([playJump], [playArrival]).
+ * - JUMP/ARRIVAL: one-shot effects for [EffectShapes.BURST_TICKS] ticks, a frame every
+ *   [EffectRules.ONE_SHOT_INTERVAL_TICKS] ([playJump], [playArrival]).
  */
 internal object EffectRenderer : SlotRenderer {
     override val slots = setOf(CosmeticSlot.PARTICLE, CosmeticSlot.GROUND, CosmeticSlot.TRAIL, CosmeticSlot.JUMP, CosmeticSlot.ARRIVAL)
@@ -55,6 +57,9 @@ internal object EffectRenderer : SlotRenderer {
     const val TRAIL_DISPLAY_TICKS = 60L
     const val MAX_TRAIL_DISPLAYS = 12
     const val ONE_SHOT_TICKS = EffectShapes.BURST_TICKS.toLong()
+
+    /** Size of tinted (DUST) particles; 1 hid the player behind them. */
+    const val DUST_SCALE = 0.6f
 
     private class OneShot(val cosmetic: ResolvedCosmetic, val details: EffectDetails, val origin: Vec3, val yaw: Float, val start: Long)
 
@@ -143,7 +148,7 @@ internal object EffectRenderer : SlotRenderer {
         val cacheKey = if (color != null) "dust|${color.rgb}" else details.particle
         return particles.computeIfAbsent(cacheKey) {
             if (color != null) {
-                Particle.DUST.withColor(color.toTextColor()).withScale(1f)
+                Particle.DUST.withColor(color.toTextColor()).withScale(DUST_SCALE)
             } else {
                 runCatching { Particle.fromKey(details.particle) }.getOrNull() ?: Particle.END_ROD
             }
@@ -167,15 +172,18 @@ internal object EffectRenderer : SlotRenderer {
                 iterator.remove()
                 continue
             }
+            if (age % EffectRules.ONE_SHOT_INTERVAL_TICKS != 0L) continue
             val points = EffectShapes.points(shot.details, EffectFrame(age, shot.yaw, state.seed)).map { shot.origin + it }
             groups += particle(shot.details, shot.cosmetic.color) to points
         }
 
+        val drawContinuous = EffectRules.drawsContinuous(tick, state.seed)
         for (slot in CONTINUOUS) {
+            if (!drawContinuous) break
             val cosmetic = state.equipped[slot] ?: continue
             val details = cosmetic.cosmetic.effect ?: continue
             if (!EffectRules.isShown(mode(player, cosmetic), motion.moving, motion.ticksStanding)) continue
-            val frame = EffectFrame(tick, motion.yaw, state.seed)
+            val frame = EffectFrame(EffectRules.animationTick(tick), motion.yaw, state.seed)
             groups += particle(details, cosmetic.color) to EffectShapes.points(details, frame).map { motion.feet + it }
         }
 
