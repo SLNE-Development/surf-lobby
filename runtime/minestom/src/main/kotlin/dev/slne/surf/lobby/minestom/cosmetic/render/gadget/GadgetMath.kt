@@ -6,7 +6,7 @@ import kotlin.time.Duration
 /** The pure parts of the gadgets. */
 object GadgetMath {
     /** The grapple never reaches further than this (spec 7.7), whatever the catalog says. */
-    const val GRAPPLE_MAX_RANGE = 20
+    const val GRAPPLE_MAX_RANGE = 40
 
     /** Fraction of the distance covered by the pull per tick of velocity. */
     const val GRAPPLE_PULL = 0.16

@@ -123,6 +123,17 @@ internal object GadgetRenderer : SlotRenderer {
         val tick = RenderClock.tick
         if (lastUse.put(player.uuid, tick) == tick) return
 
+        // A grapple without a block in reach does nothing, so it must not use up the cooldown either.
+        val held = player.inventory.getItemStack(HotbarSlots.GADGET).getTag(TAG)?.let { CosmeticCatalog[it] }
+        val grapple = held?.gadget?.takeIf { it.type == GadgetType.GRAPPLE }
+        if (grapple != null && CosmeticCooldowns.gadgets.remaining(player.uuid, held.id) <= Duration.ZERO) {
+            val range = GadgetMath.grappleRange(grapple.maxRange)
+            if (player.getTargetBlockPosition(range) == null) {
+                player.sendActionBar(player.translate("cosmetic.gadget.no-target", "range" to range))
+                return
+            }
+        }
+
         when (val check = CosmeticActions.tryUseGadget(player.uuid)) {
             is ActionCheck.Ready -> {
                 perform(player, check.cosmetic)
