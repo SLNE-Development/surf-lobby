@@ -7,6 +7,7 @@ import dev.slne.surf.core.api.profile.SurfProfileApi
 import dev.slne.surf.lobby.api.visibility.PlayerVisibilityState
 import dev.slne.surf.lobby.core.client.feature.CoreFeature
 import dev.slne.surf.lobby.core.client.feature.withCoreFeature
+import dev.slne.surf.lobby.core.client.i18n.languageOf
 import dev.slne.surf.lobby.core.client.lobby.hook.LobbyHooks
 import dev.slne.surf.lobby.core.client.lobby.hotbar.HotbarSlots
 import dev.slne.surf.lobby.core.client.lobby.hotbar.LobbyItemContents
@@ -27,6 +28,8 @@ import net.minestom.server.item.Material
 import net.minestom.server.item.component.TooltipDisplay
 import net.minestom.server.network.player.ResolvableProfile
 import net.minestom.server.sound.SoundEvent
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Every item of the lobby hotbar. The layout is [HotbarSlots]; slot [HotbarSlots.GADGET] belongs
@@ -52,6 +55,33 @@ object HotbarItems {
     /** The hotbar item [stack] was created from, if any. */
     fun byItem(stack: ItemStack): HotbarItem? = stack.getTag(HotbarItem.TAG)?.let(byId::get)
 
+    /** The language each player's hotbar was last rendered in. */
+    private val renderedLanguages = ConcurrentHashMap<UUID, String>()
+
+    /** Forgets the rendered language of [uuid] once they leave. */
+    fun forget(uuid: UUID) {
+        renderedLanguages.remove(uuid)
+    }
+
+    /**
+     * Rebuilds the items of [player] if their language changed since the hotbar was last rendered,
+     * so names and lore follow the language setting without a rejoin.
+     */
+    fun refreshIfLanguageChanged(player: Player) {
+        if (renderedLanguages[player.uuid] == languageOf(player.uuid)) return
+
+        refreshAll(player)
+    }
+
+    /** Puts the current stack of every item [player] may have into their hotbar. */
+    private fun refreshAll(player: Player) {
+        renderedLanguages[player.uuid] = languageOf(player.uuid)
+
+        for (item in all) {
+            item.refresh(player)
+        }
+    }
+
     /** Clears the hotbar of [player] and puts every item they may have into it. */
     fun fill(player: Player) {
         val inventory = player.inventory
@@ -59,9 +89,7 @@ object HotbarItems {
             inventory.setItemStack(slot, ItemStack.AIR)
         }
 
-        for (item in all) {
-            item.refresh(player)
-        }
+        refreshAll(player)
 
         player.setHeldItemSlot(HotbarSlots.HELD_ON_JOIN.toByte())
     }

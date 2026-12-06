@@ -9,6 +9,8 @@ import dev.slne.surf.lobby.core.client.lobby.pushback.PushbackStates
 import dev.slne.surf.lobby.minestom.LobbyMinestomPlugin
 import dev.slne.surf.lobby.minestom.MinestomLobbyFeature
 import dev.slne.surf.lobby.minestom.lobby.command.lobbyAdminActions
+import dev.slne.surf.lobby.minestom.lobby.hotbar.HotbarItems
+import dev.slne.surf.lobby.minestom.lobby.hotbar.HotbarLanguageTask
 import dev.slne.surf.lobby.minestom.lobby.hotbar.HotbarListener
 import dev.slne.surf.lobby.minestom.lobby.movement.DoubleJumpListener
 import dev.slne.surf.lobby.minestom.lobby.movement.ElytraBoostHandler
@@ -55,11 +57,13 @@ object LobbyMinestomFeature : MinestomLobbyFeature {
         LobbyNpcs.spawnAll(LobbyMinestomPlugin.lobbyInstance)
         LobbyNpcs.startSyncTask()
         PushbackTask.start()
+        HotbarLanguageTask.start()
         EventServerStates.startEventDataRefresh(minestomAsyncScope)
     }
 
     override suspend fun onDisable() {
         EventServerStates.stopEventDataRefresh()
+        HotbarLanguageTask.stop()
         PushbackTask.stop()
         LobbyNpcs.stopSyncTask()
     }
@@ -72,6 +76,7 @@ object LobbyMinestomFeature : MinestomLobbyFeature {
         val uuid = player.uuid
 
         PushbackStates.remove(uuid)
+        HotbarItems.forget(uuid)
         VisibilityService.onQuit(uuid)
         DoubleJumpTracker.clear(uuid)
         ElytraBoostHandler.clearBoost(player)
