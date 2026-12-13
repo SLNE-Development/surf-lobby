@@ -52,6 +52,16 @@ object HotbarItems {
     /** The hotbar item [stack] was created from, if any. */
     fun byItem(stack: ItemStack): HotbarItem? = stack.getTag(HotbarItem.TAG)?.let(byId::get)
 
+    /**
+     * Puts the current stack of every item [player] may have into their hotbar, e.g. again after
+     * their language changed (see [HotbarLanguageListener]).
+     */
+    fun refreshAll(player: Player) {
+        for (item in all) {
+            item.refresh(player)
+        }
+    }
+
     /** Clears the hotbar of [player] and puts every item they may have into it. */
     fun fill(player: Player) {
         val inventory = player.inventory
@@ -59,9 +69,7 @@ object HotbarItems {
             inventory.setItemStack(slot, ItemStack.AIR)
         }
 
-        for (item in all) {
-            item.refresh(player)
-        }
+        refreshAll(player)
 
         player.setHeldItemSlot(HotbarSlots.HELD_ON_JOIN.toByte())
     }
