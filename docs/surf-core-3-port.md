@@ -1,5 +1,7 @@
 # Port to surf-core 3.0 (done)
 
+Superseded by surf-core 4.0, see [surf-core-4-port.md](surf-core-4-port.md).
+
 surf-lobby runs on surf-core 3.0.2 (surf-player, surf-core 2.x, surf-transaction and several
 plugins merged into one; API `dev.slne.surf.core.api.*`). It replaces the old-layout migration
 SLNE-Development/surf-lobby#53. The cutover is hard: Redis/RabbitMQ messages are class-name based,

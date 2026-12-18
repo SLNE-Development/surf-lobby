@@ -119,11 +119,9 @@ object PurchaseOutcomes {
 
             is PendingExecutionResult.ExternalFailureRolledBack -> PurchaseOutcome(failed, PurchaseFollowUp.FAIL)
 
-            // The reservation may still be committed or expire: let the recovery job look it up.
-            is PendingExecutionResult.RollbackFailed,
-            is PendingExecutionResult.ExternalFailureRollbackFailed,
-            is PendingExecutionResult.CommitFailed,
-                -> PurchaseOutcome(failed, PurchaseFollowUp.RECOVER)
+            // RollbackFailed, ExternalFailureRollbackFailed, CommitFailed and results surf-core adds
+            // later: the reservation may still be committed or expire, so the recovery job looks it up.
+            else -> PurchaseOutcome(failed, PurchaseFollowUp.RECOVER)
         }
     }
 
@@ -149,7 +147,8 @@ object PurchaseOutcomes {
         return when (transactionState) {
             TransactionState.COMMITTED -> RecoveryAction.COMPLETE
             TransactionState.ROLLED_BACK, TransactionState.EXPIRED -> RecoveryAction.FAIL
-            TransactionState.PENDING -> RecoveryAction.WAIT
+            // PENDING and states surf-core adds later.
+            else -> RecoveryAction.WAIT
         }
     }
 }

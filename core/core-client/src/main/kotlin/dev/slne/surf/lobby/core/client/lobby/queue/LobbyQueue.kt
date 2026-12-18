@@ -5,12 +5,15 @@ import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.core.api.SurfCoreApi
 import dev.slne.surf.core.api.queue.SurfQueueApi
 import dev.slne.surf.core.api.server.SurfServer
+import dev.slne.surf.core.api.server.connection.SurfConnectResult
 import dev.slne.surf.lobby.core.client.feature.CoreFeature
 import dev.slne.surf.lobby.core.client.i18n.sendTranslated
 import dev.slne.surf.lobby.core.client.i18n.translate
 import dev.slne.surf.lobby.core.client.lobby.config.lobbyConfig
 import dev.slne.surf.lobby.core.client.lobby.permission.LobbyPermissions
 import dev.slne.surf.lobby.core.client.lobby.platform.LobbyPlatform
+import dev.slne.surf.lobby.core.client.lobby.util.reasonText
+import dev.slne.surf.lobby.core.client.lobby.util.statusCode
 import kotlinx.coroutines.CancellationException
 import java.util.*
 
@@ -42,7 +45,12 @@ object LobbyQueue {
         serverLabel: String,
         includeVelocityMessage: Boolean,
     ) {
-        val server = SurfCoreApi.getServerByName(serverName) ?: return
+        val server = SurfCoreApi.server(serverName)
+        if (server == null) {
+            // Stopped, or crashed (surf-core drops such a server from the registry after 30 s).
+            LobbyPlatform.audience(playerUuid)?.sendTranslated("lobby.queue.connect-failed", "server" to serverLabel)
+            return
+        }
 
         LobbyPlatform.launch {
             try {
@@ -74,18 +82,17 @@ object LobbyQueue {
             "server" to serverLabel
         )
 
-        val surfPlayer = SurfCoreApi.player(playerUuid).takeIf { it.isOnline }
-            ?: error("SurfPlayer for player $playerUuid not found")
-        val status = surfPlayer.send(server)
+        val result = SurfCoreApi.player(playerUuid).send(server)
+        if (result == SurfConnectResult.PlayerOffline) error("Player $playerUuid is not connected to the network")
 
         val audience = LobbyPlatform.audience(playerUuid) ?: return
-        if (status.isSuccessful()) {
+        if (result.isSuccessful) {
             audience.sendTranslated("lobby.queue.teleported", "server" to serverLabel)
         } else {
             audience.sendText {
-                append(audience.translate("lobby.queue.teleport-failed", "server" to serverLabel, "status" to status.status.toString()))
+                append(audience.translate("lobby.queue.teleport-failed", "server" to serverLabel, "status" to result.statusCode))
                 if (includeVelocityMessage) {
-                    status.velocityMessage?.let {
+                    result.reasonText?.let {
                         error(": ")
                         append(it)
                     }
