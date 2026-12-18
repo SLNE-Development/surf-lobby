@@ -6,11 +6,14 @@ import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.core.util.logger
 import dev.slne.surf.core.api.SurfCoreApi
 import dev.slne.surf.core.api.server.SurfServer
+import dev.slne.surf.core.api.server.connection.SurfConnectResult
 import dev.slne.surf.core.api.server.state.SurfServerState
 import dev.slne.surf.lobby.core.client.i18n.sendTranslated
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendAlreadyConnecting
 import dev.slne.surf.lobby.core.client.lobby.message.LobbyMessages.sendServerUnreachable
 import dev.slne.surf.lobby.core.client.lobby.platform.LobbyPlatform
+import dev.slne.surf.lobby.core.client.lobby.util.reasonText
+import dev.slne.surf.lobby.core.client.lobby.util.statusCode
 import kotlinx.coroutines.CancellationException
 import java.util.*
 import kotlin.time.Duration.Companion.minutes
@@ -36,9 +39,10 @@ object LobbySelectorService {
             return
         }
 
-        val updated = SurfCoreApi.getServerByName(server.name) ?: return
+        // null: stopped, or crashed (surf-core drops such a server from the registry after 30 s).
+        val updated = SurfCoreApi.server(server.name)
 
-        if (updated.state != SurfServerState.RUNNING) {
+        if (updated?.state != SurfServerState.RUNNING) {
             audience?.sendServerUnreachable()
             return
         }
@@ -47,18 +51,17 @@ object LobbySelectorService {
 
         LobbyPlatform.launch {
             try {
-                val surfPlayer = SurfCoreApi.player(playerUuid).takeIf { it.isOnline }
-                    ?: error("SurfPlayer for player $playerUuid not found")
-                val result = surfPlayer.send(updated)
-                val velocityMessage = result.velocityMessage
+                val result = SurfCoreApi.player(playerUuid).send(updated)
+                if (result == SurfConnectResult.PlayerOffline) error("Player $playerUuid is not connected to the network")
 
-                if (velocityMessage != null) {
+                val reason = result.reasonText
+                if (reason != null) {
                     audience?.sendText {
                         appendErrorPrefix()
-                        append(velocityMessage)
+                        append(reason)
                     }
-                } else if (!result.isSuccessful()) {
-                    audience?.sendTranslated("lobby.connect.failed", "status" to result.status.toString())
+                } else if (!result.isSuccessful) {
+                    audience?.sendTranslated("lobby.connect.failed", "status" to result.statusCode)
                 }
             } catch (e: CancellationException) {
                 throw e

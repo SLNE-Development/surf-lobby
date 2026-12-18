@@ -41,7 +41,7 @@ object NavigatorContents {
     fun noLobbyAvailableName(uuid: UUID) = translate(uuid, "lobby.navigator.no-lobby")
 
     fun survivalServerLore(uuid: UUID): List<Component> = buildList {
-        val survivalSurfServer = SurfCoreApi.getServerByName(lobbyConfig.survivalServerName)
+        val survivalSurfServer = SurfCoreApi.server(lobbyConfig.survivalServerName)
         val survivalState = survivalSurfServer?.state
 
         add(empty())
@@ -73,7 +73,7 @@ object NavigatorContents {
         add(empty())
 
         if (survivalState == SurfServerState.RUNNING) {
-            add(players(uuid, survivalSurfServer.getPlayerCount()))
+            add(players(uuid, survivalSurfServer.playerCount))
 
             add(empty())
             add(buildText {
@@ -103,7 +103,7 @@ object NavigatorContents {
     }
 
     fun eventServerLore(uuid: UUID): List<Component> = buildList {
-        val eventSurfServer = SurfCoreApi.getServerByName(lobbyConfig.eventServerName)
+        val eventSurfServer = SurfCoreApi.server(lobbyConfig.eventServerName)
         val eventState = EventServerStates.state
         val currentEvent = currentEvent()
 
@@ -135,7 +135,7 @@ object NavigatorContents {
             add(empty())
 
             if (eventSurfServer?.state == SurfServerState.RUNNING) {
-                add(players(uuid, eventSurfServer.getPlayerCount()))
+                add(players(uuid, eventSurfServer.playerCount))
 
                 if (eventState == EventServerState.OPEN) {
                     add(empty())
@@ -181,7 +181,7 @@ object NavigatorContents {
             translate(
                 uuid,
                 "lobby.selector.players",
-                "players" to server.getPlayerCount().toString(),
+                "players" to server.playerCount.toString(),
                 "max" to server.maxPlayers.toString()
             )
         )
@@ -193,7 +193,7 @@ object NavigatorContents {
     }
 
     fun lobbyServers(): List<SurfServer> = SurfCoreApi
-        .getServerByCategory(lobbyConfig.lobbyCategory)
+        .serversIn(lobbyConfig.lobbyCategory)
         .sortedBy { it.displayName }
 
     /** `» Spieler: 12 👤` with the count coloured by how full the server is. */

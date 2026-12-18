@@ -18,7 +18,7 @@ object EventServerDisplayName {
      */
     fun refresh(): String? {
         val displayName =
-            SurfCoreApi.getServerByName(lobbyConfig.eventServerName)?.displayName ?: return null
+            SurfCoreApi.server(lobbyConfig.eventServerName)?.displayName ?: return null
 
         return displayName.takeIf { currentName.getAndSet(it) != it }
     }
