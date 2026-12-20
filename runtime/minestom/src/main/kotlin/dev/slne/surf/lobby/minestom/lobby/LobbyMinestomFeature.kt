@@ -1,5 +1,6 @@
 package dev.slne.surf.lobby.minestom.lobby
 
+import dev.slne.surf.api.core.event.SurfEventBus
 import dev.slne.surf.api.minestom.coroutine.minestomAsyncScope
 import dev.slne.surf.api.minestom.inventory.framework.register
 import dev.slne.surf.lobby.core.client.lobby.config.LobbyConfigManager
@@ -9,6 +10,7 @@ import dev.slne.surf.lobby.core.client.lobby.pushback.PushbackStates
 import dev.slne.surf.lobby.minestom.LobbyMinestomPlugin
 import dev.slne.surf.lobby.minestom.MinestomLobbyFeature
 import dev.slne.surf.lobby.minestom.lobby.command.lobbyAdminActions
+import dev.slne.surf.lobby.minestom.lobby.hotbar.HotbarLanguageListener
 import dev.slne.surf.lobby.minestom.lobby.hotbar.HotbarListener
 import dev.slne.surf.lobby.minestom.lobby.movement.DoubleJumpListener
 import dev.slne.surf.lobby.minestom.lobby.movement.ElytraBoostHandler
@@ -55,11 +57,13 @@ object LobbyMinestomFeature : MinestomLobbyFeature {
         LobbyNpcs.spawnAll(LobbyMinestomPlugin.lobbyInstance)
         LobbyNpcs.startSyncTask()
         PushbackTask.start()
+        SurfEventBus.registerListeners(HotbarLanguageListener)
         EventServerStates.startEventDataRefresh(minestomAsyncScope)
     }
 
     override suspend fun onDisable() {
         EventServerStates.stopEventDataRefresh()
+        SurfEventBus.unregisterListeners(HotbarLanguageListener)
         PushbackTask.stop()
         LobbyNpcs.stopSyncTask()
     }
